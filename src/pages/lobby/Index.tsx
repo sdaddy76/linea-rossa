@@ -283,7 +283,8 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
       setWaitingGame({
         id: game.id, code: game.code, isHost: true, isPublic: game.is_public ?? isPublic,
         tabletopMode,
-        autoStart: mode === 'solo',
+        // Anche in solitaria si passa dalla sala d'attesa: avversari e durata si possono ancora cambiare, poi si avvia.
+        autoStart: false,
         hostFaction: setupFaction ?? undefined,
         hostAi: mode === 'solo' && soloOpponents !== 'bot' ? soloOpponents : undefined,
         hostBots: mode === 'solo'
@@ -771,7 +772,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                       <option value="bot">BOT del regolamento (carte BOT della scatola)</option>
                       <option value="facile">IA facile</option><option value="medio">IA media</option><option value="difficile">IA difficile</option>
                     </select>
-                    <p className="text-xs text-slate-400 mt-2">L’IA ragiona sulle mosse come un giocatore. Per scegliere fazione per fazione (anche neutrali), usa «Apri tavolo ad altri» e imposta i posti liberi prima di avviare.</p>
+                    <p className="text-xs text-slate-400 mt-2">L’IA ragiona sulle mosse come un giocatore. Nella schermata successiva puoi ancora cambiare l’avversario fazione per fazione (anche neutrali) e la durata; la partita parte quando premi «Avvia partita».</p>
                   </div>
 
                   {/* Pulsanti azione */}
