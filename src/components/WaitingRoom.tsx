@@ -13,17 +13,20 @@ interface Props {
   gameId: string; gameCode: string; gameName?: string; isPublic?: boolean; profile: Profile; isHost: boolean;
   onGameStart: (faction: string | null) => void; onLeave: () => void;
   initialFaction?: string; initialBots?: Set<string>; autoStart?: boolean;
+  /** Gioco in solitaria: livello IA per tutti i posti liberi (assente = BOT del regolamento). */
+  initialAi?: AiLevel;
   tabletopMode?: GameMode;
   highReadability?: boolean; onToggleReadability?: () => void;
 }
-export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, profile, isHost, onGameStart, onLeave, initialFaction, autoStart, tabletopMode, highReadability = false, onToggleReadability = () => {} }: Props) {
+export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, profile, isHost, onGameStart, onLeave, initialFaction, autoStart, initialAi, tabletopMode, highReadability = false, onToggleReadability = () => {} }: Props) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [materials, setMaterials] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>(tabletopMode ?? 'media');
   const [neutrals, setNeutrals] = useState<Faction[]>([]);
-  const [aiSeats, setAiSeats] = useState<Partial<Record<Faction, AiLevel>>>({});
+  const [aiSeats, setAiSeats] = useState<Partial<Record<Faction, AiLevel>>>(() =>
+    initialAi ? Object.fromEntries(FACTIONS.filter(f => f !== initialFaction).map(f => [f, initialAi])) : {});
   const [copied, setCopied] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [joinsAllowed, setJoinsAllowed] = useState(true);

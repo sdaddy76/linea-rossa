@@ -4,6 +4,7 @@
 // Lista tavoli con fazioni libere / spettatore
 // =============================================
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { AiLevel } from '@/game-v3/engine';
 import { supabase } from '@/integrations/supabase/client';
 import type { Game, Profile, Faction } from '@/types/game';
 import CardLibraryManager from '@/components/CardLibraryManager';
@@ -68,12 +69,13 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
 
   // ── Setup pre-creazione ────────────────────────────────────────────────────
   const [setupFaction, setSetupFaction] = useState<string | null>(null);
+  const [soloOpponents, setSoloOpponents] = useState<'bot' | AiLevel>('bot');
   const [showPreSetup, setShowPreSetup] = useState(false);
 
   // ── Sala d'attesa ────────────────────────────────────────────────────────
   const [waitingGame, setWaitingGame] = useState<{
     id: string; code: string; name?: string; isHost: boolean; isPublic: boolean;
-    autoStart?: boolean; hostFaction?: string; hostBots?: Set<string>; tabletopMode?: 'breve' | 'media' | 'lunga';
+    autoStart?: boolean; hostFaction?: string; hostBots?: Set<string>; hostAi?: AiLevel; tabletopMode?: 'breve' | 'media' | 'lunga';
   } | null>(null);
 
   // ── Lista tavoli ─────────────────────────────────────────────────────────
@@ -283,6 +285,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         tabletopMode,
         autoStart: mode === 'solo',
         hostFaction: setupFaction ?? undefined,
+        hostAi: mode === 'solo' && soloOpponents !== 'bot' ? soloOpponents : undefined,
         hostBots: mode === 'solo'
           ? new Set(['Iran','Coalizione','Russia','Cina','Europa'].filter(f => f !== setupFaction))
           : undefined,
@@ -370,6 +373,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         onLeave={() => { setWaitingGame(null); loadGames(); }}
         initialFaction={waitingGame.hostFaction}
         initialBots={waitingGame.hostBots}
+        initialAi={waitingGame.hostAi}
         autoStart={waitingGame.autoStart}
         tabletopMode={waitingGame.tabletopMode}
         highReadability={highReadability}
@@ -760,7 +764,15 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                     </div>
                   </div>
 
-                  <p className="text-sm text-slate-300">In solitaria, le altre quattro fazioni usano i mazzi BOT ufficiali. Per giocare in gruppo, apri il tavolo e invita gli altri prima di avviare.</p>
+                  <div className="rounded-xl border border-[#1e3a5f] bg-[#060d18] p-4">
+                    <label htmlFor="solo-opponents" className="block text-xs font-mono font-bold text-[#8899aa] uppercase mb-2">Avversari in solitaria</label>
+                    <select id="solo-opponents" value={soloOpponents} onChange={e => setSoloOpponents(e.target.value as 'bot' | AiLevel)}
+                      className="w-full rounded-lg bg-slate-800 border border-slate-600 p-2 text-sm">
+                      <option value="bot">BOT del regolamento (carte BOT della scatola)</option>
+                      <option value="facile">IA facile</option><option value="medio">IA media</option><option value="difficile">IA difficile</option>
+                    </select>
+                    <p className="text-xs text-slate-400 mt-2">L’IA ragiona sulle mosse come un giocatore. Per scegliere fazione per fazione (anche neutrali), usa «Apri tavolo ad altri» e imposta i posti liberi prima di avviare.</p>
+                  </div>
 
                   {/* Pulsanti azione */}
                   <div className="grid grid-cols-1 gap-2">
