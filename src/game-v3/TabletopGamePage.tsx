@@ -135,9 +135,17 @@ export default function TabletopGamePage({ onBack, previewState }: {
     if (previewState || !gameId || !aiTurn || aiRunning.current) return;
     const t = window.setTimeout(() => {
       aiRunning.current = true;
-      aiStep(gameId, own).then(next => { if (mounted.current) setSaved(old => !old || next.revision >= old.revision ? next : old); })
-        .catch(() => { window.setTimeout(() => { if (mounted.current) setAiRetry(n => n + 1); }, 15000); })   // IA non raggiungibile: si riprova
-        .finally(() => { aiRunning.current = false; });
+      // Il server fa muovere l'IA per ~25 secondi alla volta: finito un giro se ne chiede subito un altro
+      // (il segnale aiRetry riattiva questo effetto anche quando la revisione non cambia).
+      aiStep(gameId, own).then(next => {
+        aiRunning.current = false;
+        if (!mounted.current) return;
+        setSaved(old => !old || next.revision >= old.revision ? next : old);
+        setAiRetry(n => n + 1);
+      }).catch(() => {
+        aiRunning.current = false;
+        window.setTimeout(() => { if (mounted.current) setAiRetry(n => n + 1); }, 15000);   // IA non raggiungibile: si riprova
+      });
     }, 700);
     return () => window.clearTimeout(t);
   }, [aiTurn, saved?.revision, aiRetry, gameId, own, previewState]);
