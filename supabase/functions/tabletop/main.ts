@@ -179,6 +179,8 @@ async function handle(req: Request): Promise<Response> {
       const timedOut = applyTimeout(row.state, Date.parse(row.turn_started_at), Date.now());
       const next = timedOut ?? runBots(row.state);
       if (next !== row.state) { try { row = await save(row, body.gameId, next); } catch (e) { if (!(e instanceof HttpError && e.status === 409)) throw e; row = (await load(body.gameId))!; } }
+      // Rete di sicurezza: se tocca a un posto IA lo si fa muovere anche qui, non solo su richiesta della pagina.
+      if (aiActor(row.state)) { try { row = await aiSteps(row, body.gameId); } catch (e) { console.warn('ia', (e as Error).message); } }
       return json(view(row, caller));
     }
     if (body.action === 'command') {
