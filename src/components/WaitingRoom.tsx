@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Profile } from '@/types/game';
 import { FACTIONS, type Faction } from '@/game-v3/catalog-types';
-import type { GameMode } from '@/game-v3/engine';
+import type { AiLevel, GameMode } from '@/game-v3/engine';
 import { initializeTabletop, readTabletop } from '@/game-v3/online';
 import { Materials } from '@/game-v3/Materials';
 import { openedAt } from '@/pages/lobby/sala';
@@ -23,6 +23,7 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
   const [materials, setMaterials] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>(tabletopMode ?? 'media');
   const [neutrals, setNeutrals] = useState<Faction[]>([]);
+  const [aiSeats, setAiSeats] = useState<Partial<Record<Faction, AiLevel>>>({});
   const [copied, setCopied] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [joinsAllowed, setJoinsAllowed] = useState(true);
@@ -97,13 +98,15 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
     if (!factionRef.current || launched.current) return;
     launched.current = true; setBusy(true); setError('');
     try {
-      await initializeTabletop(gameId, profile.id, gameMode, neutrals.filter(f => !players.some(p => p.faction === f && p.player_id && !p.is_bot)));
+      const free = (f: Faction) => !players.some(p => p.faction === f && p.player_id && !p.is_bot);
+      await initializeTabletop(gameId, profile.id, gameMode, neutrals.filter(free),
+        Object.fromEntries((Object.entries(aiSeats) as [Faction, AiLevel][]).filter(([f]) => free(f))));
       startCallback.current(factionRef.current);
     } catch (err) {
       launched.current = false;
       if (mounted.current) setError(err instanceof Error ? err.message : 'Avvio non riuscito. Riprova.');
     } finally { if (mounted.current) setBusy(false); }
-  }, [gameId, profile.id, gameMode, neutrals, players]);
+  }, [gameId, profile.id, gameMode, neutrals, aiSeats, players]);
   useEffect(() => {
     if (initialFaction && isHost && !initialChosen.current) {
       initialChosen.current = true;
@@ -163,12 +166,19 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
           <option value="breve">Breve · 30 caselle</option><option value="media">Media · 60 caselle</option><option value="lunga">Lunga · 80 caselle</option>
         </select>
         <fieldset className="mt-4 space-y-2"><legend className="font-bold">Fazioni senza giocatore</legend>
-          <p className="text-sm text-slate-400">Per ogni posto libero scegli BOT attivo o fazione neutrale passiva (cap. 14). La scelta si applica all’avvio.</p>
+          <p className="text-sm text-slate-400">Per ogni posto libero scegli: BOT del regolamento (le carte BOT della scatola), IA che ragiona sulle mosse come un giocatore (facile, media, difficile) o fazione neutrale passiva (cap. 14). La scelta si applica all’avvio.</p>
           {FACTIONS.filter(f => !players.some(p => p.faction === f && p.player_id && !p.is_bot)).map(f =>
             <label key={f} className="waiting-options flex items-center justify-between gap-3 text-sm">{f}
-              <select disabled={busy} className="rounded bg-slate-800 p-2" value={neutrals.includes(f) ? 'neutral' : 'bot'}
-                onChange={e => setNeutrals(old => e.target.value === 'neutral' ? [...old.filter(x => x !== f), f] : old.filter(x => x !== f))}>
-                <option value="bot">BOT</option><option value="neutral">Neutrale</option>
+              <select disabled={busy} className="rounded bg-slate-800 p-2" aria-label={`Chi guida ${f}`}
+                value={neutrals.includes(f) ? 'neutral' : aiSeats[f] ? `ia-${aiSeats[f]}` : 'bot'}
+                onChange={e => {
+                  const v = e.target.value;
+                  setNeutrals(old => v === 'neutral' ? [...old.filter(x => x !== f), f] : old.filter(x => x !== f));
+                  setAiSeats(old => { const next = { ...old }; delete next[f]; if (v.startsWith('ia-')) next[f] = v.slice(3) as AiLevel; return next; });
+                }}>
+                <option value="bot">BOT (regolamento)</option>
+                <option value="ia-facile">IA facile</option><option value="ia-medio">IA media</option><option value="ia-difficile">IA difficile</option>
+                <option value="neutral">Neutrale</option>
               </select>
             </label>)}
         </fieldset>

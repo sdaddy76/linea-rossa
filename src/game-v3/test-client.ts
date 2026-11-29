@@ -59,8 +59,8 @@ async function invoke(name: string, { body }: { body: Record<string, unknown> })
     if (body.action === 'start') {
       if (!caller.host) return fail('Solo il creatore può avviare la partita.');
       if (server.row) return view();
-      const plan = core.planStart(database.members, (body.neutrals as never) ?? [], body.mode as never, database.game.game_length);
-      server.row = { revision: 1, state: core.runBots(engine.createGame({ bots: plan.bots, neutrals: plan.neutrals, mode: plan.mode, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' })), turnStartedAt: new Date(0).toISOString() };
+      const plan = core.planStart(database.members, (body.neutrals as never) ?? [], body.mode as never, database.game.game_length, (body.ai as never) ?? {});
+      server.row = { revision: 1, state: core.runBots(engine.createGame({ bots: plan.bots, neutrals: plan.neutrals, ai: plan.ai, mode: plan.mode, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' })), turnStartedAt: new Date(0).toISOString() };
       database.game = { ...database.game, status: 'active', game_length: plan.mode, track_limit: plan.limit, max_turns: plan.limit };
       return view();
     }
@@ -71,6 +71,12 @@ async function invoke(name: string, { body }: { body: Record<string, unknown> })
       return view();
     }
     if (body.action === 'sync') return view();
+    if (body.action === 'ai-step') {
+      // In prova l'IA sceglie la prima mossa legale: basta a verificare il giro completo.
+      const { legalCommands } = await import('./ai/legal');
+      while (core.aiActor(server.row.state)) server.row = { ...server.row, revision: server.row.revision + 1, state: core.applyAiCommand(server.row.state, legalCommands(server.row.state)[0]) };
+      return view();
+    }
     return fail('Azione sconosciuta.');
   } catch (e) { return fail((e as Error).message); }
 }

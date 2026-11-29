@@ -5,7 +5,7 @@ import { getObjectiveCardFront } from '@/data/card-graphics';
 import { FACTIONS, TRACKS, type Faction, type GlobalTrack, type TrackChange } from './catalog-types';
 import { BOT_CARDS, BOT_INFLUENCE, CORRELATIONS, EVENTS, FACTION_CARDS, TERRITORIES, UNITS } from './catalog';
 import { canDeploy, canPeek, attackCost, currentActor, deployCost, maintainableUnits, MAINTENANCE_COST, hormuzBlocked, influenceCost, canInfluence, territoryPresence, territoryController, occupiedSlots, MODE_THRESHOLDS, usesOfficialRules, usesLatestRules, reduce, type EngineState, type Command } from './engine';
-import { commitCommand, readTabletop, resumeSeat, substituteSeat, syncTabletop, type SavedTabletop } from './online';
+import { aiStep, commitCommand, readTabletop, resumeSeat, substituteSeat, syncTabletop, type SavedTabletop } from './online';
 import { HIDDEN, mergePrivate, TURN_LIMIT_MS, type PrivateView } from './server-core';
 import { GameChat } from './GameChat';
 import { GameSummary } from './GameSummary';
@@ -40,13 +40,15 @@ function TurnClock({ s, actor, own, startedAt, now, canSubstitute, busy, tone, o
   tone: Record<Faction, string>; onResume: () => void; onSubstitute: () => void;
 }) {
   const mineStandIn = !!own && !!s.players[own].standIn;
-  const human = !s.players[actor].bot && !s.players[actor].neutral;
+  const aiLevel = !s.players[actor].bot ? s.ai?.[actor] : undefined;
+  const human = !s.players[actor].bot && !s.players[actor].neutral && !aiLevel;
   const left = startedAt ? Math.max(0, Date.parse(startedAt) + TURN_LIMIT_MS - now) : null;
   const hours = left === null ? null : Math.floor(left / 3600000), minutes = left === null ? null : Math.floor(left % 3600000 / 60000);
   return <div className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-sm flex flex-wrap items-center gap-3" role="status">
     {mineStandIn ? <><span className="text-amber-200">Un BOT sta giocando al tuo posto (tempo scaduto o sostituzione). La tua mano e i tuoi obiettivi sono al sicuro.</span>
       <button className={button + ' border-emerald-500'} disabled={busy} onClick={onResume}>Riprendi il controllo</button></>
     : human && left !== null ? <span>Tempo per il turno di <strong style={{ color: tone[actor] }}>{actor}</strong>: {left > 0 ? `${hours} h ${minutes} min` : 'scaduto, il BOT subentra alla prossima apertura della partita'}. Dopo 24 ore senza mosse gioca un BOT al suo posto.</span>
+    : aiLevel ? <span className="text-sky-200" aria-live="polite"><strong style={{ color: tone[actor] }}>{actor}</strong> è guidata dall’IA ({aiLevel === 'medio' ? 'media' : aiLevel}): sta valutando le mosse…</span>
     : <span className="text-slate-400">Turno di una fazione automatica: il server la fa giocare da sola.</span>}
     {canSubstitute && human && <button className={button} disabled={busy} onClick={onSubstitute}>Fai giocare un BOT al posto di {actor}</button>}
     {Object.entries(s.players).filter(([, p]) => p.standIn).map(([f]) => f !== own && <span key={f} className="text-xs text-slate-400">{f}: BOT sostituto</span>)}
@@ -125,6 +127,20 @@ export default function TabletopGamePage({ onBack, previewState }: {
   }, [refresh, previewState]);
   const s = saved?.state;
   const actor = s ? currentActor(s) : null;
+  // Posti IA: chi ha la partita aperta chiede al server di farli muovere (il server convalida e salva).
+  const aiTurn = !!s && !!actor && !s.result && !!s.ai?.[actor] && !s.players[actor].bot && !s.players[actor].neutral;
+  const aiRunning = useRef(false);
+  const [aiRetry, setAiRetry] = useState(0);
+  useEffect(() => {
+    if (previewState || !gameId || !aiTurn || aiRunning.current) return;
+    const t = window.setTimeout(() => {
+      aiRunning.current = true;
+      aiStep(gameId, own).then(next => { if (mounted.current) setSaved(old => !old || next.revision >= old.revision ? next : old); })
+        .catch(() => { window.setTimeout(() => { if (mounted.current) setAiRetry(n => n + 1); }, 15000); })   // IA non raggiungibile: si riprova
+        .finally(() => { aiRunning.current = false; });
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [aiTurn, saved?.revision, aiRetry, gameId, own, previewState]);
   const member = own !== null;
   const isBot = !!s && !!actor && (s.players[actor].bot || !!s.players[actor].neutral);
   const needsManualResolution = !!isBot && s?.pending?.kind === 'bot-influence';

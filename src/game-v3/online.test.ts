@@ -61,3 +61,22 @@ test('JSON sconosciuto o di edizioni precedenti non viene scambiato per la nuova
   assert.equal(readTabletop({ special_uses: { veto_russia: 3 } }), null);
   assert.equal(readTabletop({ special_uses: { tabletop_v3: { revision: 0, state: { version: 2 } } } }), null);
 });
+test('posti IA: scelti all’avvio, mani nascoste, il server li fa muovere finché tocca a loro', async () => {
+  const { aiStep } = await import('./online');
+  const { aiActor } = await import('./server-core');
+  const view = await initializeTabletop('game', 'host', 'breve', [], { Coalizione: 'facile', Cina: 'medio' });
+  assert.deepEqual(server.row!.state.ai, { Coalizione: 'facile', Cina: 'medio' });
+  assert.equal(server.row!.state.players.Coalizione.bot, false);
+  assert.equal(server.row!.state.players.Russia.bot, true);
+  assert.ok(view.state.players.Coalizione.hand.every(c => c === HIDDEN), 'la mano dell’IA resta coperta');
+  const after = await aiStep('game', 'Iran');
+  assert.equal(aiActor(server.row!.state), null);
+  assert.equal(server.calls.at(-1)!.action, 'ai-step');
+  assert.ok(after.revision >= view.revision);
+});
+test('posti IA: un giocatore che si siede ha la precedenza sull’IA', async () => {
+  database.members.push({ faction: 'Europa', player_id: 'eu', is_bot: false });
+  await initializeTabletop('game', 'host', 'breve', [], { Europa: 'difficile', Russia: 'facile' });
+  assert.deepEqual(server.row!.state.ai, { Russia: 'facile' });
+  assert.equal(server.row!.state.players.Europa.bot, false);
+});

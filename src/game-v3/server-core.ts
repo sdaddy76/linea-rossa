@@ -4,7 +4,7 @@
  * obiettivi, mazzi e informazioni riservate, più i propri dati privati.
  */
 import { FACTIONS, type Faction } from './catalog-types';
-import { currentActor, reduce, setStandIn, type Command, type EngineState, type GameMode, type RNG } from './engine';
+import { AI_LEVELS, currentActor, reduce, setStandIn, type AiLevel, type Command, type EngineState, type GameMode, type RNG } from './engine';
 
 export const HIDDEN = '?';
 export const TURN_LIMIT_MS = 24 * 60 * 60 * 1000;
@@ -102,12 +102,28 @@ export function turnKey(state: EngineState) {
 }
 
 export interface Seat { faction: string; player_id: string | null; is_bot: boolean }
+/** Fazione IA che deve muovere adesso (non quando un BOT la sostituisce). */
+export function aiActor(state: EngineState): { faction: Faction; level: AiLevel } | null {
+  const actor = currentActor(state);
+  const level = actor ? state.ai?.[actor] : undefined;
+  if (!actor || !level || state.phase === 'ended' || state.players[actor].bot || state.players[actor].neutral) return null;
+  return { faction: actor, level };
+}
+/** Mossa calcolata dall'agente per un posto IA: il motore la convalida come quella di un giocatore. */
+export function applyAiCommand(state: EngineState, command: Command, rng: RNG = Math.random): EngineState {
+  const ai = aiActor(state);
+  if (!ai) throw new Error('Non è il turno di una fazione guidata dall’IA.');
+  if (command.type === 'advance-bot') throw new Error('Mossa non valida per l’IA.');
+  return runBots(reduce(state, ai.faction, command, rng), rng);
+}
 /** Controlli dell'avvio: posti umani validi, neutrali solo nei posti vuoti, modalità. */
-export function planStart(roster: Seat[], neutrals: Faction[], requested?: GameMode, gameLength?: unknown) {
+export function planStart(roster: Seat[], neutrals: Faction[], requested?: GameMode, gameLength?: unknown, ai: Partial<Record<Faction, AiLevel>> = {}) {
   const humans = roster.filter(p => p.player_id && !p.is_bot);
   if (!humans.length || humans.some(p => !FACTIONS.includes(p.faction as Faction))) throw new Error('Seleziona una fazione prima di iniziare.');
   const empty = FACTIONS.filter(f => !humans.some(p => p.faction === f));
   if (neutrals.some(f => !empty.includes(f))) throw new Error('Solo i posti senza giocatore possono essere neutrali.');
+  // Un giocatore che si siede all'ultimo momento ha la precedenza: il suo posto non resta all'IA.
+  const aiSeats = Object.fromEntries((Object.entries(ai) as [Faction, AiLevel][]).filter(([f, level]) => empty.includes(f) && !neutrals.includes(f) && AI_LEVELS.includes(level))) as Partial<Record<Faction, AiLevel>>;
   const mode = requested ?? (['breve', 'media', 'lunga'].includes(String(gameLength)) ? gameLength as GameMode : 'media');
-  return { empty, bots: empty.filter(f => !neutrals.includes(f)), neutrals, mode, limit: mode === 'breve' ? 30 : mode === 'media' ? 60 : 80 };
+  return { empty, bots: empty.filter(f => !neutrals.includes(f) && !aiSeats[f]), neutrals, ai: aiSeats, mode, limit: mode === 'breve' ? 30 : mode === 'media' ? 60 : 80 };
 }

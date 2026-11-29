@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { Command, EngineState, GameMode } from './engine';
+import type { AiLevel, Command, EngineState, GameMode } from './engine';
 import type { Faction } from './catalog-types';
 import { mergePrivate, type PrivateView } from './server-core';
 
@@ -31,8 +31,12 @@ export function toSaved(view: ServerView, faction: Faction | null): SavedTableto
   return { revision: view.revision, state: mergePrivate(view.state, faction, view.mine), turnStartedAt: view.turnStartedAt };
 }
 
-export async function initializeTabletop(gameId: string, _userId: string, requestedMode?: GameMode, requestedNeutrals: Faction[] = []) {
-  return call({ action: 'start', gameId, mode: requestedMode, neutrals: requestedNeutrals });
+export async function initializeTabletop(gameId: string, _userId: string, requestedMode?: GameMode, requestedNeutrals: Faction[] = [], ai: Partial<Record<Faction, AiLevel>> = {}) {
+  return call({ action: 'start', gameId, mode: requestedMode, neutrals: requestedNeutrals, ai });
+}
+/** Turno di un posto IA: il server chiede le mosse all'agente e le applica (anche più di una). */
+export async function aiStep(gameId: string, faction: Faction | null) {
+  return toSaved(await call({ action: 'ai-step', gameId }), faction);
 }
 export async function commitCommand(gameId: string, saved: SavedTabletop, actor: Faction, command: Command, faction: Faction | null = actor) {
   return toSaved(await call({ action: 'command', gameId, revision: saved.revision, actor, command }), faction);

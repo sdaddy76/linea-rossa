@@ -57,7 +57,11 @@ export interface EngineState {
   log: string[];
   /** Andamento della partita (2026-11-28): una fotografia per ogni fine round, per il riepilogo finale. */
   history?: RoundSnapshot[];
+  /** Posti guidati dall'IA (2026-11-29): per il motore sono giocatori normali, le mosse arrivano dall'agente. */
+  ai?: Partial<Record<Faction, AiLevel>>;
 }
+export type AiLevel = 'facile' | 'medio' | 'difficile';
+export const AI_LEVELS: AiLevel[] = ['facile', 'medio', 'difficile'];
 export interface RoundSnapshot { round: number; final?: boolean; points: Record<Faction, number>; tracks: Record<Faction, Record<Track, number>>; globals: Record<GlobalTrack, number> }
 export function snapshot(s: Pick<EngineState, 'actualRound' | 'players' | 'globals'>, round = s.actualRound): RoundSnapshot {
   return { round, points: record(f => s.players[f].points), tracks: record(f => ({ ...s.players[f].tracks })), globals: { ...s.globals } };
@@ -296,10 +300,12 @@ function startRound(s: EngineState, rng: RNG) {
   s.log.push(`Round ${s.round} (${s.actualRound}): [${e.id}] ${e.name}`);
   e.changes.forEach(c => externalChange(s, c)); globals(s, e.globals);
 }
-export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; mode?: GameMode; rulesRevision?: EngineState['rulesRevision']; botInfluenceEdition?: EngineState['botInfluenceEdition'] }, rng: RNG = Math.random): EngineState {
+export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; ai?: Partial<Record<Faction, AiLevel>>; mode?: GameMode; rulesRevision?: EngineState['rulesRevision']; botInfluenceEdition?: EngineState['botInfluenceEdition'] }, rng: RNG = Math.random): EngineState {
   assert(options.bots.every(f => FACTIONS.includes(f)), 'Fazione BOT sconosciuta');
   assert((options.neutrals ?? []).every(f => FACTIONS.includes(f) && !options.bots.includes(f)), 'Fazioni neutrali non valide');
   assert(!options.mode || ['breve', 'media', 'lunga'].includes(options.mode), 'Modalità sconosciuta');
+  const ai = Object.entries(options.ai ?? {}) as [Faction, AiLevel][];
+  assert(ai.every(([f, level]) => FACTIONS.includes(f) && !options.bots.includes(f) && !options.neutrals?.includes(f) && AI_LEVELS.includes(level)), 'Posti IA non validi');
   const s: EngineState = {
     version: 3, phase: 'activation', round: 1, actualRound: 1, lap: 1, turnIndex: 0, activation: 1,
     rulesRevision: options.rulesRevision ?? '2026-11-16', mode: options.mode ?? 'media', turnMarker: 0,
@@ -313,6 +319,7 @@ export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; mod
     botDecks: record(f => Object.fromEntries(TRACKS.map(t => [t, shuffle(BOT_CARDS.filter(c => c.faction === f && c.track === t).map(c => c.id), rng)])) as Record<Track, string[]>),
     units: [], nextUnit: 1, ops: null, pending: null, combat: null, queue: [], continuation: 'finish', discardQueue: [],
     intel: record(() => []), result: null, log: [],
+    ...(ai.length ? { ai: Object.fromEntries(ai) } : {}),
   };
   if (usesLatestRules(s)) { s.deck = shuffle(FACTION_CARDS.map(c => c.id), rng); s.specialReserve = []; s.history = [snapshot(s, 0)]; }
   FACTIONS.forEach(f => {
