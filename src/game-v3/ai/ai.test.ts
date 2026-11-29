@@ -4,7 +4,9 @@ import { FACTIONS } from '../catalog-types';
 import { createGame, currentActor, reduce, type EngineState } from '../engine';
 import { runBots } from '../server-core';
 import { candidateCommands, legalMoves } from './legal';
-import { decide, determinize } from './agent';
+import { decide } from 'agente-giochi';
+import { determinize } from './agent';
+import { lineaRossa } from './adapter';
 
 function seeded(seed = 7) { let x = seed; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; }
 const humans = (rng: () => number, bots: typeof FACTIONS[number][] = []) =>
@@ -45,10 +47,11 @@ test('agente: le informazioni nascoste vengono rimescolate senza toccare la prop
   assert.deepEqual(all(d), all(s));
 });
 
-test('agente: sceglie una mossa legale e gioca contro i BOT', () => {
+test('agente-giochi: con l\'adattatore sceglie una mossa legale contro i BOT', () => {
   const rng = seeded(11);
   const s = runBots(humans(rng, ['Iran', 'Russia', 'Cina', 'Europa']), rng);
-  const choice = decide(s, { budget: 8, rng });
-  assert.ok(legalMoves(s, rng).some(m => JSON.stringify(m.command) === JSON.stringify(choice.command)));
-  assert.doesNotThrow(() => reduce(s, currentActor(s)!, choice.command, rng));
+  assert.equal(lineaRossa.currentPlayer(s), 'Coalizione');
+  const choice = decide(lineaRossa, s, rng, { budget: 8 });
+  assert.ok(legalMoves(s, rng).some(m => JSON.stringify(m.command) === JSON.stringify(choice.move)));
+  assert.doesNotThrow(() => reduce(s, currentActor(s)!, choice.move, rng));
 });
