@@ -486,8 +486,10 @@ test('Stretto di Hormuz: solo unità navali, per giocatori e BOT', () => {
   const s = setup();
   for (const u of UNITS) {
     if (u.name === 'Blocco di Hormuz') continue;   // regola propria: serve la Flotta veloce
-    assert.equal(canDeploy(s, u.faction, u.id, 'hormuz'), u.naval, `${u.name} a Hormuz`);
+    assert.equal(canDeploy(s, u.faction, u.id, 'hormuz'), u.naval && u.name !== 'Flotta nel Mediterraneo', `${u.name} a Hormuz`);
   }
+  // La Flotta nel Mediterraneo solo negli Stati affacciati sul Mediterraneo.
+  for (const t of TERRITORIES) assert.equal(canDeploy(s, 'Russia', 'RU-U04', t.id), ['siria', 'libano', 'turchia', 'egitto', 'israele'].includes(t.id), `Flotta nel Mediterraneo in ${t.name}`);
   // Le unità terrestri restano schierabili negli Stati del Golfo.
   assert.ok(canDeploy(s, 'Coalizione', 'CO-U01', 'kuwait'));
 });

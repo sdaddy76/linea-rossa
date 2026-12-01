@@ -229,6 +229,8 @@ export function currentActor(s: EngineState): Faction | null {
 }
 /** Stretto di Hormuz e Stati che vi si affacciano. */
 export const GULF = ['hormuz', 'iran', 'oman', 'emirati', 'qatar', 'bahrein', 'kuwait', 'arabia-saudita'];
+/** Stati affacciati sul Mediterraneo (Flotta nel Mediterraneo), nell'ordine di preferenza del BOT russo. */
+export const MEDITERRANEAN = ['siria', 'libano', 'turchia', 'egitto', 'israele'];
 export function hormuzBlocked(s: EngineState): boolean {
   const local = s.units.filter(u => inNamed(u, 'Hormuz'));
   return (local.filter(u => u.faction === 'Iran' && named(u, 'Flotta veloce del Golfo')).length >= 2 ||
@@ -572,6 +574,8 @@ export function canDeploy(s: EngineState, faction: Faction, unitId: string, terr
   if (!u || !t || u.faction !== faction || (u.naval && t.name.toLowerCase().includes('giordania'))) return false;
   // Lo Stretto di Hormuz è solo mare: vi si schierano soltanto unità navali (2026-12-01).
   if (usesOfficialRules(s) && t.id === 'hormuz' && !u.naval) return false;
+  // La Flotta nel Mediterraneo resta nel Mediterraneo: solo gli Stati che vi si affacciano.
+  if (usesOfficialRules(s) && u.name === 'Flotta nel Mediterraneo' && !MEDITERRANEAN.includes(t.id)) return false;
   const local = s.units.filter(x => x.territory === territoryId);
   if (u.name === 'Blocco di Hormuz' && !(usesLatestRules(s) && t.name.includes('Hormuz') && local.some(x => x.faction === 'Iran' && named(x, 'Flotta veloce del Golfo'))
     && !local.some(x => named(x, 'Carrier Strike Group')) && !s.units.some(x => x.type === u.id))) return false;
@@ -700,7 +704,8 @@ function executeBotAction(s: EngineState, actor: Faction, track: Track, action: 
     const printedOrder = ['Turchia', 'Siria', 'Libano', 'Israele', 'Giordania', 'Egitto', 'Iraq', 'Iran', 'Kuwait', 'Arabia Saudita', 'Bahrein', 'Qatar', 'Emirati', 'Oman', 'Yemen'];
     const friendly = printedOrder.flatMap(name => TERRITORIES.filter(t => t.name === name && t.alignment[actor] === 0).map(t => t.id));
     const hormuz = TERRITORIES.find(t => t.name.includes('Hormuz'))?.id;
-    const candidates = def.naval ? [usesLatestRules(s) ? action.territory ?? hormuz : hormuz] : [action.territory, ...friendly];
+    const candidates = def.name === 'Flotta nel Mediterraneo' && usesOfficialRules(s) ? [action.territory, ...MEDITERRANEAN]
+      : def.naval ? [usesLatestRules(s) ? action.territory ?? hormuz : hormuz] : [action.territory, ...friendly];
     let selected = candidates.find(t => t && canDeploy(s, actor, def.id, t));
     const cyber = /^Cyber (Russia|Unit)$/i.test(def.name);
     if (cyber) selected = candidates.find(t => t && canDeploy(s, actor, def.id, t) && s.units.some(u => u.territory === t && u.faction !== actor));
