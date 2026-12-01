@@ -570,6 +570,8 @@ function renewUnit(s: EngineState, actor: Faction, unitId: string): PlacedUnit {
 export function canDeploy(s: EngineState, faction: Faction, unitId: string, territoryId: string): boolean {
   const u = UNITS.find(d => d.id === unitId), t = TERRITORIES.find(d => d.id === territoryId);
   if (!u || !t || u.faction !== faction || (u.naval && t.name.toLowerCase().includes('giordania'))) return false;
+  // Lo Stretto di Hormuz è solo mare: vi si schierano soltanto unità navali (2026-12-01).
+  if (usesOfficialRules(s) && t.id === 'hormuz' && !u.naval) return false;
   const local = s.units.filter(x => x.territory === territoryId);
   if (u.name === 'Blocco di Hormuz' && !(usesLatestRules(s) && t.name.includes('Hormuz') && local.some(x => x.faction === 'Iran' && named(x, 'Flotta veloce del Golfo'))
     && !local.some(x => named(x, 'Carrier Strike Group')) && !s.units.some(x => x.type === u.id))) return false;
