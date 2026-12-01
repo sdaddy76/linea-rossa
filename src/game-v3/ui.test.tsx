@@ -257,7 +257,7 @@ test('all official gameplay fronts/backs and PDFs resolve to real local deploy a
 });
 test('release binds the latest rulebook, unit reference, five faction boards and the main board', () => {
   const release = JSON.parse(readFileSync('public/assets/tabletop-v3/release.json', 'utf8'));
-  assert.equal(release.release, 'tabletop-2026-11-28-regolamento-v13');
+  assert.equal(release.release, 'tabletop-2026-12-01-hormuz-navale');
   assert.equal(Object.keys(release.assets).length, 10);
   for (const [url, expected] of Object.entries(release.assets)) {
     const actual = createHash('sha256').update(readFileSync(`public${url}`)).digest('hex');
@@ -270,7 +270,7 @@ test('player aid is consultable in-game and both original PDFs are deploy assets
   assert.ok(html.includes(`src="${PLAYER_AID_URL}"`));
   assert.ok(html.includes('Scarica aiuto giocatore'));
   assert.ok(html.includes('Fondo bianco'));
-  for(const url of [PLAYER_AID_URL,PLAYER_AID_WHITE_URL]) assert.ok(existsSync(`public${url}`));
+  for(const url of [PLAYER_AID_URL,PLAYER_AID_WHITE_URL]) assert.ok(existsSync(`public${url.split('?')[0]}`));
   assert.ok(render().includes('Aiuto giocatore'));
   assert.ok(renderToStaticMarkup(<Materials onClose={()=>{}}/>).includes('Consulta aiuto giocatore'));
 });

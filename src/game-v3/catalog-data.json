@@ -22815,7 +22815,7 @@
       "attack": 2,
       "defense": 2,
       "naval": true,
-      "effect": "Solo navale. Proiezione: Influenza russa −1 OP in Siria e Libano."
+      "effect": "Solo navale, solo nel Mediterraneo (Siria, Libano, Turchia, Egitto, Israele). Proiezione: Influenza russa −1 OP in Siria e Libano."
     },
     {
       "id": "RU-U05",

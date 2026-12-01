@@ -1,16 +1,16 @@
 {
-  "release": "tabletop-2026-11-28-regolamento-v13",
+  "release": "tabletop-2026-12-01-hormuz-navale",
   "rulebook": "Linea_Rossa_Regolamento_illustrato_v13.pdf",
   "unitReference": "Linea_Rossa_Scheda_Unita_A4_v2.pdf",
   "boardSource": "LineaRossa_Plance.zip",
   "assets": {
-    "/assets/tabletop-v3/aiuto-giocatore.pdf": "821bc8805e62f008e1c910552d00ee32d8cf07c6c985b0fc06f3cc7189c2aa52",
-    "/assets/tabletop-v3/aiuto-giocatore-bianco.pdf": "71c1a8c89dc3b328cafc9a991983d713fc3c3b72fa8f8c5fc476728b0ff5c5aa",
-    "/assets/tabletop-v3/regolamento.pdf": "e05ff3b5751cd99ce2459a7bf1f3f7d6eeb9b2c626bfe754cee03563b915f1e7",
-    "/assets/tabletop-v3/scheda-unita.pdf": "033a608bb26c005cb8d4f197d256c2c79268f1579b3790e03781a2b546709345",
+    "/assets/tabletop-v3/aiuto-giocatore.pdf": "2bee22a32f931526081e550bb21df38a758f1c2664e33c26cf169330852f3f73",
+    "/assets/tabletop-v3/aiuto-giocatore-bianco.pdf": "080117d956a022e6a0db9c54faf15a13bf90b36b6761a43bd3b2ec31cd60956b",
+    "/assets/tabletop-v3/regolamento.pdf": "15760316f63ce42ae76f2b3faec7850f67bdd1ca2da99a5f467a5626ba36a369",
+    "/assets/tabletop-v3/scheda-unita.pdf": "5075e97e5305598f277506f813009c82dcc09ca6e819332c5fc732eb33f96592",
     "/assets/tabletop-v3/boards/Iran.jpg": "31e2fc2526ea7745f73eeaba76cbaaef8fca1f4f8d9baea18fe3f289ae473ec2",
     "/assets/tabletop-v3/boards/Coalizione.jpg": "9f148b4d14b7f4d21a00ef53fbcba7e9a855ac1a9173685f78b78f60f6f7b028",
-    "/assets/tabletop-v3/boards/Russia.jpg": "ae04922f686bc94a3b2054045dc34305e42e7e107fbe8b3ea8950569a27794c0",
+    "/assets/tabletop-v3/boards/Russia.jpg": "0897761614931d1a9c3de3d1c1db53fa70cd70185d59e7cd4e39651cdf4fbfc9",
     "/assets/tabletop-v3/boards/Cina.jpg": "54dcee04bc09f6905cd2e7d726a4e278de685b01690b3e6355f582c39a4c15a0",
     "/assets/tabletop-v3/boards/Europa.jpg": "845af61626bab374f90dc31d31088d907175b99f720691c8dd9248eb88da4072",
     "/assets/tabletop-v3/board.jpg": "71d4cb90f6b5c2d8f31c7cb2b51e333b265981f0b22c034e61a5965758a73cd8"
