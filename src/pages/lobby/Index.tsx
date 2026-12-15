@@ -21,6 +21,7 @@ import { loadArchived, loadRoom, openedAt, type RoomGame } from './sala';
 import { PushToggle } from '@/game-v3/PushToggle';
 import { StatsPanel } from './StatsPanel';
 import { ReadabilityFrame, useReadability, READABLE_PALETTE as RP } from './Readability';
+import { VariantPicker, type GameVariant } from '@/game-v3/variants';
 
 interface LobbyPageProps {
   profile: Profile;
@@ -59,6 +60,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
   const [isPublic, setIsPublic]     = useState(true);   // aperta vs riservata
   const [customCode, setCustomCode] = useState('');      // codice scelto dall'host (riservata)
   const [tabletopMode, setTabletopMode] = useState<'breve' | 'media' | 'lunga'>('media');
+  const [gameVariant, setGameVariant] = useState<GameVariant>('classic');
   const [showMaterials, setShowMaterials] = useState(false);
   const [showAid, setShowAid] = useState(false);
   const [loading, setLoading]       = useState(false);
@@ -77,7 +79,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
   // ── Sala d'attesa ────────────────────────────────────────────────────────
   const [waitingGame, setWaitingGame] = useState<{
     id: string; code: string; name?: string; isHost: boolean; isPublic: boolean;
-    autoStart?: boolean; hostFaction?: string; hostBots?: Set<string>; hostAi?: AiLevel; tabletopMode?: 'breve' | 'media' | 'lunga';
+    autoStart?: boolean; hostFaction?: string; hostBots?: Set<string>; hostAi?: AiLevel; tabletopMode?: 'breve' | 'media' | 'lunga'; gameVariant?: GameVariant;
   } | null>(null);
 
   // ── Lista tavoli ─────────────────────────────────────────────────────────
@@ -284,7 +286,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
       setError('');
       setWaitingGame({
         id: game.id, code: game.code, isHost: true, isPublic: game.is_public ?? isPublic,
-        tabletopMode,
+        tabletopMode, gameVariant,
         // Anche in solitaria si passa dalla sala d'attesa: avversari e durata si possono ancora cambiare, poi si avvia.
         autoStart: false,
         hostFaction: setupFaction ?? undefined,
@@ -379,6 +381,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         initialAi={waitingGame.hostAi}
         autoStart={waitingGame.autoStart}
         tabletopMode={waitingGame.tabletopMode}
+        gameVariant={waitingGame.gameVariant}
         highReadability={highReadability}
         onToggleReadability={toggleReadability}
       />
@@ -704,6 +707,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
               )}
 
               <div className="rounded-lg border border-[#1e3a5f] p-4 text-sm text-slate-300">
+                <VariantPicker value={gameVariant} onChange={setGameVariant} disabled={loading} id="create-game-variant"/>
                 <label className="block text-xs uppercase tracking-widest text-slate-400 mb-2" htmlFor="tabletop-mode">{t("Durata della partita")}</label>
                 <select id="tabletop-mode" className="w-full rounded-lg bg-[#060d18] border border-[#1e3a5f] p-2 text-slate-100"
                   value={tabletopMode} onChange={event => setTabletopMode(event.target.value as 'breve' | 'media' | 'lunga')}>
@@ -711,7 +715,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                   <option value="media">{t("Media · 60 caselle")}</option>
                   <option value="lunga">{t("Lunga · 80 caselle")}</option>
                 </select>
-                <p className="mt-2">{t("Regolamento illustrato v3 aggiornato · due attivazioni per fazione; si completa il round in cui il segnalino raggiunge la soglia.")}</p>
+                <p className="mt-2">{gameVariant === 'v14' ? (language === 'en' ? 'v14: two passes of simultaneous cards and cube contests. The event advances the turn marker once per round.' : 'v14: due giri di carte simultanee e contesa con cubi. L’Evento fa avanzare il segna-turni una volta per round.') : t("Regolamento illustrato v3 aggiornato · due attivazioni per fazione; si completa il round in cui il segnalino raggiunge la soglia.")}</p>
               </div>
 
               {error && (

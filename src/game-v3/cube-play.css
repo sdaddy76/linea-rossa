@@ -1,0 +1,97 @@
+/* v14 only. Existing board/card artwork and classic game styles are untouched. */
+.cube-play {
+  --cube-surface: #111c30;
+  --cube-inset: #0b1424;
+  --cube-text: #f8fafc;
+  --cube-muted: #cbd5e1;
+  --cube-border: #718096;
+  --cube-accent: #fda4af;
+  color: var(--cube-text);
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+.game-interface[data-readability="high"] .cube-play {
+  --cube-surface: #ffffff;
+  --cube-inset: #edf2f8;
+  --cube-text: #162437;
+  --cube-muted: #425466;
+  --cube-border: #8190a3;
+  --cube-accent: #a51c30;
+}
+.cube-play :is(h2,h3,p) { margin: 0; }
+.cube-play :is(h2,h3) { font-weight: 700; line-height: 1.4; }
+.cube-play h2 { font-size: 1.375rem; }
+.cube-play h3 { font-size: 1.125rem; }
+.cube-play__panel {
+  border: 1px solid var(--cube-border);
+  border-radius: .875rem;
+  padding: clamp(.875rem, 2vw, 1.25rem);
+  background: var(--cube-surface);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.cube-play__note { color: var(--cube-muted); font-size: 1rem; }
+.cube-play__flow, .cube-play__ready, .cube-play__payments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .875rem;
+  align-items: center;
+}
+.cube-play__flow { list-style: none; padding: 0; margin: 0; }
+.cube-play__flow li { padding: .375rem .625rem; border-bottom: 2px solid var(--cube-border); }
+.cube-play__flow [aria-current="step"] { border-color: var(--cube-accent); font-weight: 700; }
+.cube-play__inventory { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.cube-play__inventory :is(th,td) { text-align: left; padding: .625rem .375rem; border-bottom: 1px solid var(--cube-border); }
+.cube-play__inventory caption { text-align: left; font-weight: 700; margin-bottom: .75rem; }
+.cube-play__table-scroll { overflow-x: auto; }
+.cube-play__inventory th { min-width: 6.5rem; }
+.cube-play__inventory [data-own="true"] { background: var(--cube-inset); }
+.cube-token { display: inline-block; width: .875rem; height: .875rem; flex-shrink: 0; border: 1px solid #172033; border-radius: 2px; vertical-align: -.0625rem; margin-right: .375rem; }
+.cube-token[data-track="Economia"] { background: #facc15; }
+.cube-token[data-track="Militare"] { background: #ef4444; }
+.cube-token[data-track="Diplomazia"] { background: #3b82f6; }
+.cube-token[data-track="Consenso"] { background: #22c55e; }
+.cube-play__slots { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: 1rem; align-items: start; }
+.cube-play__slot { background: var(--cube-inset); border: 1px solid var(--cube-border); border-radius: .75rem; padding: .875rem; display: grid; gap: .75rem; min-width: 0; }
+.cube-play__slot[data-active="true"] { border: 2px solid var(--cube-accent); }
+.cube-play__card { display: block; width: min(100%,18rem); height: auto; margin-inline: auto; border-radius: .5rem; }
+.cube-play__card-text { display: grid; gap: .5rem; padding: 1rem; border: 1px solid var(--cube-border); border-radius: .5rem; }
+.cube-play__hand { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: .875rem; }
+.cube-play__button, .cube-play__hand-choice {
+  min-height: 44px;
+  border: 1px solid var(--cube-border);
+  border-radius: .5rem;
+  padding: .625rem .875rem;
+  background: var(--cube-inset);
+  color: var(--cube-text);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cube-play__hand-choice { display: grid; gap: .625rem; align-content: start; text-align: left; }
+.cube-play__hand-choice[aria-pressed="true"] { border: 3px solid var(--cube-accent); }
+.cube-play :is(button,input,select):focus-visible { outline: 3px solid var(--cube-accent); outline-offset: 3px; }
+.cube-play :is(button,input,select):disabled { opacity: .65; cursor: not-allowed; }
+.cube-play__button:not(:disabled):hover { border-color: var(--cube-accent); }
+.cube-play__primary { border: 2px solid var(--cube-accent); font-weight: 700; }
+.cube-play__options { display: grid; gap: .625rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cube-play__options legend { font-weight: 700; margin-bottom: .5rem; }
+.cube-play__option { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: .625rem; padding: .75rem; border: 1px solid var(--cube-border); border-radius: .5rem; }
+.cube-play__option input { width: 1.125rem; height: 1.125rem; margin-top: .25rem; accent-color: var(--cube-accent); }
+.cube-play__option span { display: grid; gap: .375rem; }
+.cube-play__quantity { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.cube-play__quantity input { width: 6rem; min-height: 44px; padding: .5rem; background: var(--cube-inset); color: var(--cube-text); border: 1px solid var(--cube-border); border-radius: .5rem; font: inherit; }
+.cube-play__bids { margin: 0; padding-left: 1.25rem; font-size: 1rem; }
+.cube-play__outcome { border-left: 4px solid var(--cube-accent); padding: .625rem .875rem; background: var(--cube-surface); }
+.cube-play__operations { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: 1rem; }
+.cube-play__operation { display: grid; align-content: start; gap: .75rem; padding: 1rem; background: var(--cube-inset); border: 1px solid var(--cube-border); border-radius: .75rem; }
+.cube-play__actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .cube-play__hand { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cube-play__hand-choice { padding: .5rem; font-size: 1rem; }
+  .cube-play__actions .cube-play__button { flex: 1 1 12rem; }
+  .cube-play__flow { font-size: 1rem; gap: .25rem; }
+}

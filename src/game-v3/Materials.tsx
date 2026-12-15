@@ -7,14 +7,16 @@ import {getFactionCardBack, getObjectiveCardBack, getObjectiveCardFront} from '@
 import type {Faction} from './catalog-types';
 import release from '../../public/assets/tabletop-v3/release.json';
 import {PlayerAid} from './PlayerAid';
+import {rulebookFor, type GameVariant} from './variants';
 import {BOARD_ART, EVENT_BACK, RULEBOOK_URL, RULEBOOK_FILENAME, UNIT_REFERENCE_URL,
   botBackArt, botFrontArt, eventFrontArt, factionBoardArt, unitBackArt, unitFrontArt} from './art';
 
 type Category = 'Tabellone e plance' | 'Carte fazione' | 'Eventi' | 'BOT' | 'Obiettivi' | 'Unità';
-export function Materials({onClose, initialCategory = 'Tabellone e plance', initialFaction = 'Iran', initialBack = false}: {
-  onClose: () => void; initialCategory?: Category; initialFaction?: Faction; initialBack?: boolean;
+export function Materials({onClose, initialCategory = 'Tabellone e plance', initialFaction = 'Iran', initialBack = false, variant = 'classic'}: {
+  onClose: () => void; initialCategory?: Category; initialFaction?: Faction; initialBack?: boolean; variant?: GameVariant;
 }) {
   const { language } = useLanguage();
+  const rulebook = rulebookFor(variant,language);
   const [category,setCategory] = useState<Category>(initialCategory);
   const [faction,setFaction] = useState<Faction>(initialFaction);
   const [back,setBack] = useState(initialBack);
@@ -45,12 +47,13 @@ export function Materials({onClose, initialCategory = 'Tabellone e plance', init
         <button className="rounded-lg border border-slate-600 px-4 py-2" onClick={onClose}>{tr("Chiudi")}</button>
       </header>
       <div className="flex flex-wrap gap-3 mb-5 text-sm">
-        <a href={assetUrl(RULEBOOK_URL)} target="_blank" rel="noreferrer" className="underline text-emerald-300">{tr("Apri il regolamento PDF")}</a>
-        <a href={assetUrl(RULEBOOK_URL)} download={language === 'en' ? 'LineaRossa_Rulebook_EN.pdf' : RULEBOOK_FILENAME} className="underline text-emerald-300">{tr("Scarica il manuale PDF")}</a>
+        <a href={rulebook} target="_blank" rel="noreferrer" className="underline text-emerald-300">{tr("Apri il regolamento PDF")}{variant === 'v14' ? ' · v14' : ''}</a>
+        <a href={rulebook} download={variant === 'v14' ? (language === 'en' ? 'rulebook_v14_en.pdf' : 'regolamento_v14_it.pdf') : language === 'en' ? 'LineaRossa_Rulebook_EN.pdf' : RULEBOOK_FILENAME} className="underline text-emerald-300">{tr("Scarica il manuale PDF")}</a>
         <a href={assetUrl(UNIT_REFERENCE_URL)} target="_blank" rel="noreferrer" className="underline text-emerald-300">{tr("Scheda unità PDF")}</a>
         <button onClick={()=>setAid(true)} className="underline text-emerald-300">{tr("Consulta aiuto giocatore")}</button>
       </div>
-      <p className="mb-4 text-sm text-slate-400">{tr("Materiali ufficiali del gioco da tavolo: mazzo base completo con 347 fronti originali e retro comune, eventi, BOT, obiettivi e unità. Il manuale v3.11 e l’aiuto giocatore sono consultabili e scaricabili. Le partite già avviate conservano le regole del loro salvataggio.")}</p>
+      {variant === 'v14' && <p className="mb-4 rounded-lg border border-amber-500 p-3 text-sm text-amber-100">{language === 'en' ? 'v14 rules: use the v14 rulebook for cube costs, contests and BOTs. The displayed card images and player aid belong to the Classic edition; their OP labels do not apply to v14. The live interface shows the cube costs and v14 contest data.' : 'Regole v14: consulta il regolamento v14 per costi in cubi, contesa e BOT. Le immagini delle carte e l’aiuto giocatore qui esposti appartengono all’edizione Classica: le indicazioni OP non valgono nella v14. L’interfaccia di gioco mostra costi in cubi e dati di contesa v14.'}</p>}
+      <p className="mb-4 text-sm text-slate-400">{variant === 'v14' ? (language === 'en' ? 'The official v14 rulebook is available in Italian and English. Games already started retain their saved ruleset.' : 'Il regolamento ufficiale v14 è disponibile in italiano e inglese. Le partite già avviate conservano le regole del loro salvataggio.') : tr("Materiali ufficiali del gioco da tavolo: mazzo base completo con 347 fronti originali e retro comune, eventi, BOT, obiettivi e unità. Il manuale v3.11 e l’aiuto giocatore sono consultabili e scaricabili. Le partite già avviate conservano le regole del loro salvataggio.")}</p>
       <nav className="flex flex-wrap gap-2 mb-4" aria-label={tr("Tipo di materiale")}>
         {(['Tabellone e plance','Carte fazione','Eventi','BOT','Obiettivi','Unità'] as Category[]).map(c=><button key={c} onClick={()=>{setCategory(c);setBack(false);}} aria-pressed={c===category} className={`rounded-lg px-4 py-2 border ${category===c?'border-emerald-400 bg-emerald-950':'border-slate-700'}`}>{tr(c)}</button>)}
       </nav>

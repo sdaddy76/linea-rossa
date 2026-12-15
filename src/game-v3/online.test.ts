@@ -26,6 +26,26 @@ test('la durata scelta dall’host arriva al server', async () => {
   assert.equal(server.row!.state.mode, 'breve');
   assert.equal(database.game.track_limit, 30);
 });
+test('v14 arriva al server separata dalla durata e viene fissata nel salvataggio', async () => {
+  const view = await initializeTabletop('game','host','breve',[],{},'v14');
+  assert.equal(server.calls[0].action,'capabilities');
+  assert.equal(server.calls[1].action,'start');
+  assert.equal(server.calls[1].variant,'v14');
+  assert.equal(view.state.variant,'v14');
+  assert.equal(server.row!.state.mode,'breve');
+  assert.equal(database.game.track_limit,30);
+});
+test('server precedente: v14 rifiutata prima di avviare per errore una Classica',async()=>{
+  server.fail='Partita mancante.';
+  await assert.rejects(initializeTabletop('game','host','media',[],{},'v14'),/aggiornamento del server/);
+  assert.equal(server.row,null);
+  assert.equal(database.game.status,'lobby');
+  assert.ok(!server.calls.some(c=>c.action==='start'));
+});
+test('una modalità sconosciuta è rifiutata senza richieste al server',async()=>{
+  await assert.rejects(initializeTabletop('game','host','media',[],{},'other' as never),/sconosciuta/);
+  assert.equal(server.calls.length,0);
+});
 test('neutrali solo nei posti vuoti, e solo l’host avvia', async () => {
   await assert.rejects(initializeTabletop('game', 'host', 'media', ['Iran']), /senza giocatore/);
   server.user = 'other';

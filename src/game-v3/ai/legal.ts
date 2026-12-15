@@ -5,6 +5,7 @@ import { reduce, currentActor, canDeploy, canInfluence, canPeek, deployCost, inf
   type Command, type EngineState } from '../engine';
 import { FACTION_CARDS, TERRITORIES, UNITS } from '../catalog';
 import { FACTIONS, TRACKS, type Faction, type GlobalTrack } from '../catalog-types';
+import { isV14, cubeCandidates } from '../cubes';
 
 export interface LegalMove { command: Command; next: EngineState }
 type RNG = () => number;
@@ -34,6 +35,7 @@ export function candidateCommands(s: EngineState, rng: RNG = Math.random): Comma
   const actor = currentActor(s);
   if (!actor) return [];
   const p = s.players[actor];
+  if (isV14(s) && !s.pending && !s.roundClosure) return cubeCandidates(s, actor);
   if (p.bot || p.neutral) return [{ type: 'advance-bot' }];
   const pending = s.pending;
   const out: Command[] = [];

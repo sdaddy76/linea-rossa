@@ -4,6 +4,7 @@
 import { FACTIONS, type Faction } from '../../../src/game-v3/catalog-types';
 import { createGame, currentActor, type AiLevel, type Command, type EngineState, type GameMode } from '../../../src/game-v3/engine';
 import { aiActor, applyAiCommand, applyCommand, applyTimeout, isRedacted, planStart, privateView, redact, resume, runBots, substitute, turnKey, type Caller, type Seat } from '../../../src/game-v3/server-core';
+import type { GameVariant } from '../../../src/game-v3/variants';
 
 // deno-lint-ignore no-explicit-any
 type Deps = { createClient: (url: string, key: string, options: unknown) => any; webpush: any; env: (name: string) => string | undefined };
@@ -62,8 +63,13 @@ async function publish(row: Row, prev: Row | null) {
   must(existing ? await db.from('game_state').update(values).eq('game_id', row.game_id) : await db.from('game_state').insert(values));
   const seats = must(await db.from('game_players').select('faction, player_id, is_bot').eq('game_id', row.game_id)) as { faction: Faction; player_id: string | null; is_bot: boolean }[];
   const humans = seats.filter(p => p.player_id && !p.is_bot && FACTIONS.includes(p.faction));
-  if (humans.length) must(await db.from('tabletop_private').upsert(humans.map(p => ({ game_id: row.game_id, faction: p.faction, player_id: p.player_id,
-    revision: row.revision, ...privateView(s, p.faction), updated_at: new Date().toISOString() })), { onConflict: 'game_id,faction' }));
+  // Keep the existing table schema. Sealed choices remain in the server-owned
+  // JSON save and are returned only in the authenticated sync/command response.
+  if (humans.length) must(await db.from('tabletop_private').upsert(humans.map(p => {
+    const { hand, objectives, intel } = privateView(s, p.faction);
+    return { game_id: row.game_id, faction: p.faction, player_id: p.player_id,
+      revision: row.revision, hand, objectives, intel, updated_at: new Date().toISOString() };
+  }), { onConflict: 'game_id,faction' }));
   if (s.phase === 'ended') {
     await db.from('games').update({ status: 'finished', finished_at: new Date().toISOString(), winner_faction: s.result?.winners.join(',') ?? null }).eq('id', row.game_id).neq('status', 'finished');
   }
@@ -136,19 +142,19 @@ function view(row: Row, caller: Caller) {
     mine: caller.faction && row.state.phase !== 'ended' ? privateView(row.state, caller.faction) : null };
 }
 
-async function start(gameId: string, caller: Caller & { game: Record<string, unknown> }, mode?: GameMode, neutrals: Faction[] = [], ai: Partial<Record<Faction, AiLevel>> = {}) {
+async function start(gameId: string, caller: Caller & { game: Record<string, unknown> }, mode?: GameMode, neutrals: Faction[] = [], ai: Partial<Record<Faction, AiLevel>> = {}, variant: GameVariant = 'classic') {
   const game = caller.game;
   if (!caller.host && !caller.admin) throw new HttpError('Solo il creatore può avviare la partita.', 403);
   const existing = await load(gameId);
   if (existing) return existing;   // avvio interrotto: niente seconda distribuzione
   if (game.status !== 'lobby') throw new HttpError('La partita è già stata avviata.');
   const members = must(await db.from('game_players').select('*').eq('game_id', gameId)) as Seat[];
-  const first = planStart(members, neutrals, mode, game.game_length, ai);
+  const first = planStart(members, neutrals, mode, game.game_length, ai, variant);
   if (first.empty.length) must(await db.from('game_players').upsert(first.empty.map(f => ({ game_id: gameId, faction: f, player_id: null, is_bot: true,
     bot_difficulty: first.ai[f] ? `ia-${first.ai[f]}` : 'normal', is_ready: true, turn_order: FACTIONS.indexOf(f) + 1 })), { onConflict: 'game_id,faction', ignoreDuplicates: true }));
   // Chi si è seduto mentre l'organizzatore avviava conserva il posto.
-  const plan = planStart(must(await db.from('game_players').select('*').eq('game_id', gameId)) as Seat[], neutrals, mode, game.game_length, ai);
-  const state = runBots(createGame({ bots: plan.bots, neutrals: plan.neutrals, ai: plan.ai, mode: plan.mode, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' }));
+  const plan = planStart(must(await db.from('game_players').select('*').eq('game_id', gameId)) as Seat[], neutrals, mode, game.game_length, ai, variant);
+  const state = runBots(createGame({ bots: plan.bots, neutrals: plan.neutrals, ai: plan.ai, mode: plan.mode, variant: plan.variant, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' }));
   const row = await save(null, gameId, state);
   must(await db.from('games').update({ status: state.phase === 'ended' ? 'finished' : 'active', started_at: new Date().toISOString(), max_turns: plan.limit, game_length: plan.mode, track_limit: plan.limit, allow_join: false }).eq('id', gameId).eq('status', 'lobby'));
   return row;
@@ -165,13 +171,14 @@ async function handle(req: Request): Promise<Response> {
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const auth = await db.auth.getUser(token);
     if (auth.error || !auth.data.user) throw new HttpError('Accesso richiesto.', 401);
-    const body = await req.json() as { action: string; gameId: string; actor?: Faction; command?: Command; revision?: number; faction?: Faction; mode?: GameMode; neutrals?: Faction[]; ai?: Partial<Record<Faction, AiLevel>> };
+    const body = await req.json() as { action: string; gameId: string; actor?: Faction; command?: Command; revision?: number; faction?: Faction; mode?: GameMode; neutrals?: Faction[]; ai?: Partial<Record<Faction, AiLevel>>; variant?: GameVariant };
+    if (body.action === 'capabilities') return json({ variants: ['classic','v14'], protocol: 'cube-v14-1' });
     if (body.action === 'vapid') return json({ publicKey: (await vapidKeys()).publicKey });
     if (body.action === 'test-push') return json(await push(auth.data.user.id, { title: 'Linea Rossa · prova', body: 'Le notifiche funzionano: ti avviseremo quando tocca a te.', url: '/' }));
     if (!body.gameId) throw new HttpError('Partita mancante.');
     const caller = await callerFor(body.gameId, auth.data.user.id, auth.data.user.email ?? '');
     if (!caller.member) throw new HttpError('Non partecipi a questa partita.', 403);
-    if (body.action === 'start') return json(view(await start(body.gameId, caller, body.mode, body.neutrals ?? [], body.ai ?? {}), caller));
+    if (body.action === 'start') return json(view(await start(body.gameId, caller, body.mode, body.neutrals ?? [], body.ai ?? {}, body.variant ?? 'classic'), caller));
     let row = await load(body.gameId);
     if (!row) throw new HttpError('Stato della partita non disponibile.', 404);
     if (body.action === 'sync') {

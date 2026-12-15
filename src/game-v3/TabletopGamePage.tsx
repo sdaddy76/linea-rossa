@@ -1,5 +1,5 @@
 import { translateGameText } from './GameSummary';
-import { t as tr, useLanguage, displayName, displayText, assetUrl } from '@/i18n';
+import { t as tr, useLanguage, displayName, displayText } from '@/i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useOnlineGameStore } from '@/store/onlineGameStore';
@@ -21,7 +21,10 @@ import { CardMotion, useCardMotion } from './CardMotion';
 import { FactionCardFace } from './FactionCardFace';
 import { InfluenceAction } from './InfluenceAction';
 import { viewerFaction } from './player-visibility';
-import { botFrontArt, eventFrontArt, RULEBOOK_URL, RULEBOOK_FILENAME } from './art';
+import { botFrontArt, eventFrontArt, RULEBOOK_FILENAME } from './art';
+import { rulebookFor } from './variants';
+import { canSubmitCube } from './cubes';
+import { CubeCardFace, CubeGamePlay } from './CubePlay';
 import '../pages/game/game-readability.css';
 import { useReadability } from '@/pages/lobby/Readability';
 import { Sun } from 'lucide-react';
@@ -131,6 +134,7 @@ export default function TabletopGamePage({ onBack, previewState }: {
     return () => window.clearInterval(timer);
   }, [refresh, previewState]);
   const s = saved?.state;
+  const v14 = s?.variant === 'v14';
   const actor = s ? currentActor(s) : null;
   // Posti IA: chi ha la partita aperta chiede al server di farli muovere (il server convalida e salva).
   const aiTurn = !!s && !!actor && !s.result && !!s.ai?.[actor] && !s.players[actor].bot && !s.players[actor].neutral;
@@ -157,18 +161,21 @@ export default function TabletopGamePage({ onBack, previewState }: {
   const member = own !== null;
   const isBot = !!s && !!actor && (s.players[actor].bot || !!s.players[actor].neutral);
   const needsManualResolution = !!isBot && s?.pending?.kind === 'bot-influence';
-  const canAct = !!actor && member && (actor === own && !isBot || needsManualResolution) && !busy;
+  const cubeSubmission = !!s && !!own && !s.players[own].bot && (canSubmitCube(s, own, 'commit-card') || canSubmitCube(s, own, 'secret-bid'));
+  const canAct = member && !busy && (!!actor && (actor === own && !isBot || needsManualResolution) || cubeSubmission);
   const send = useCallback(async (command: Command, automatic = false) => {
-    if (!saved || !gameId || !actor || busyRef.current) return;
-    const pendingChoice = saved.state.players[actor].bot && saved.state.pending?.kind === 'bot-influence' && command.type === 'bot-influence';
-    if (!member || (automatic ? !isBot || command.type!=='advance-bot' : !(actor === own && !saved.state.players[actor].bot) && !pendingChoice)) return;
+    if (!saved || !gameId || busyRef.current) return;
+    const commandActor = own && canSubmitCube(saved.state, own, command.type) ? own : actor;
+    if (!commandActor) return;
+    const pendingChoice = saved.state.players[commandActor].bot && saved.state.pending?.kind === 'bot-influence' && command.type === 'bot-influence';
+    if (!member || (automatic ? !isBot || command.type!=='advance-bot' : !(commandActor === own && !saved.state.players[commandActor].bot) && !pendingChoice)) return;
     busyRef.current = true; setBusy(true); setError('');
     try {
       // Public preview runs only this local state, with the real rules.
       // It never reads or writes games, profiles or hands from Supabase.
       const next = previewState
-        ? { revision: saved.revision + 1, state: reduce(saved.state, actor, command) }
-        : await commitCommand(gameId, saved, actor, command, own);
+        ? { revision: saved.revision + 1, state: reduce(saved.state, commandActor, command) }
+        : await commitCommand(gameId, saved, commandActor, command, own);
       if (mounted.current) { setSaved(next); setMarked([]); setCardId(null); }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Operazione non riuscita.';
@@ -236,20 +243,22 @@ export default function TabletopGamePage({ onBack, previewState }: {
   const myIntel = own && latest ? [...s.intel[own]].slice(-3).reverse() : [];
   const toggle = (id: string) => setMarked(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
   const points = Object.fromEntries(FACTIONS.map(f => [f, s.players[f].points])) as Record<Faction, number>;
-  const stage = { activation: 'Scelta carta', ops: 'Operazioni', veto: 'Decisione sul veto', support: 'Scelta del sostegno', casualty: 'Selezione perdite', discard: 'Scarto di fine round', control: 'Bonus controllo territorio', 'bot-influence': 'Influenza BOT · destinazione manuale', ended: 'Partita conclusa' }[s.phase];
+  const stage = v14 && s.cube && !pending && !s.result && !s.roundClosure
+    ? ({ commit: language === 'en' ? 'Face-down card selection' : 'Scelta carta coperta', contest: s.cube.contest === 'secret' ? (language === 'en' ? 'Sealed contest' : 'Contesa segreta') : (language === 'en' ? 'Turn contest' : 'Contesa a turno'), resolve: language === 'en' ? 'Public resolution' : 'Risoluzione pubblica', operations: language === 'en' ? 'Cube operations' : 'Operazioni in cubi' })[s.cube.stage]
+    : { activation: 'Scelta carta', ops: 'Operazioni', veto: 'Decisione sul veto', support: 'Scelta del sostegno', casualty: 'Selezione perdite', discard: 'Scarto di fine round', control: 'Bonus controllo territorio', 'bot-influence': 'Influenza BOT · destinazione manuale', ended: 'Partita conclusa' }[s.phase];
   const mode = s.mode ?? 'media', threshold = MODE_THRESHOLDS[mode];
   return <main className="game-interface tabletop-view min-h-screen bg-slate-950 text-white pb-12" data-reduced-motion={motion.reduced} data-readability={readability.high ? 'high' : 'standard'}>
     {previewState && <p className="game-preview-notice" role="status">{tr("Anteprima leggibilità · dati dimostrativi. Le scelte modificano solo questa simulazione locale; nessuna partita online viene letta o modificata.")}</p>}
     <header className="border-b border-slate-700 bg-slate-900 p-4">
       <div className="max-w-[1600px] mx-auto flex flex-wrap gap-4 items-center justify-between">
-        <div><p className="text-xs uppercase tracking-[0.2em] text-red-400">{tr("Linea Rossa · Regolamento da tavolo ")}{(usesLatestRules(s) ? tr("v3.11") : tr("v3 · salvataggio precedente"))}</p>
+        <div><p className="text-xs uppercase tracking-[0.2em] text-red-400">{tr("Linea Rossa · Regolamento da tavolo ")}{v14 ? 'v14' : (usesLatestRules(s) ? tr("v3.11") : tr("v3 · salvataggio precedente"))}</p>
           <h1 className="text-xl font-bold mt-1">{tr("Round ")}{s.round} <span className="text-slate-400 font-normal text-sm">· {(official ? tr("modalità {v0} · segna-turni {v1}/{v2}").replace("{v0}", () => String(tr(mode))).replace("{v1}", () => String(s.turnMarker)).replace("{v2}", () => String(threshold)) : tr("legacy · effettivo {v0}/8").replace("{v0}", () => String(s.actualRound)))}{tr(" · giro ")}{s.lap}/2</span></h1></div>
         <div className="flex gap-2 md:hidden">
           <button className={button} aria-expanded={tools} aria-controls="game-tools" onClick={() => setTools(!tools)}>{(tools ? tr("✕ Chiudi menu") : tr("☰ Menu"))}</button>
           <button className={button} onClick={onBack}>{tr("Lobby")}</button></div>
-        <div id="game-tools" className={`${tools ? 'flex' : 'hidden'} md:flex flex-wrap gap-2 w-full md:w-auto`}><a href={assetUrl(RULEBOOK_URL)} target="_blank" rel="noreferrer" className={button}>{tr("Apri regolamento PDF")}</a>
-          <a href={assetUrl(RULEBOOK_URL)} download={language === 'en' ? 'LineaRossa_Rulebook_EN.pdf' : RULEBOOK_FILENAME} className={button}>{tr("Scarica manuale")}</a>
-          <button className={button} onClick={() => setAid(true)}>{tr("Aiuto giocatore")}</button>
+        <div id="game-tools" className={`${tools ? 'flex' : 'hidden'} md:flex flex-wrap gap-2 w-full md:w-auto`}><a href={rulebookFor(v14 ? 'v14' : 'classic', language)} target="_blank" rel="noreferrer" className={button}>{tr("Apri regolamento PDF")}</a>
+          <a href={rulebookFor(v14 ? 'v14' : 'classic', language)} download={v14 ? `LineaRossa_v14_${language}.pdf` : language === 'en' ? 'LineaRossa_Rulebook_EN.pdf' : RULEBOOK_FILENAME} className={button}>{tr("Scarica manuale")}</a>
+          {!v14 && <button className={button} onClick={() => setAid(true)}>{tr("Aiuto giocatore")}</button>}
           <label className={button + ' flex items-center gap-2'}>{tr("Velocità animazioni ")}<select aria-label={tr("Velocità animazioni carte")} className="bg-slate-950 rounded p-1" value={motion.speed}
               onChange={e => motion.setSpeed(e.target.value)}>
               <option value="slow">{tr("Lenta · 10 s")}</option><option value="normal">{tr("Normale · 6,5 s")}</option><option value="fast">{tr("Veloce · 4 s")}</option>
@@ -275,11 +284,11 @@ export default function TabletopGamePage({ onBack, previewState }: {
       </p>}
       <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-3">{GLOBALS.map(g => <div key={`${g}-${motion.active?.key ?? 'idle'}`}
         className={'rounded-lg bg-slate-900 border border-slate-700 px-2 py-2 sm:px-4 min-w-0' + (motion.active?.changes.some(c => c.target === g) ? ' tabletop-track-changed' : '')}><span className="text-slate-400 text-xs block">{tr(g)}</span><strong className="text-xl">{s.globals[g]}</strong></div>)}
-        {hormuzBlocked(s) && <p className="col-span-4 self-center text-amber-300">{tr("Blocco di Hormuz attivo · Coalizione +1 OP per schierare")}</p>}
+        {hormuzBlocked(s) && <p className="col-span-4 self-center text-amber-300">{v14 ? (language === 'en' ? 'Hormuz blockade active · Coalition +1 Military cube per deployment' : 'Blocco di Hormuz attivo · Coalizione +1 cubo Militare per Schieramento') : tr("Blocco di Hormuz attivo · Coalizione +1 OP per schierare")}</p>}
       </div>
       <div role="status" className="p-4 rounded-xl border border-red-800 bg-red-950/30">
         <strong>{tr(stage)}</strong>{actor && <span> · <span style={{ color: tone[actor] }}>{tr(actor)}</span>{(s.players[actor].neutral ? tr(" · neutrale") : (isBot ? tr(" · BOT") : (actor === own ? tr(" · tocca a te") : tr(" · in attesa del giocatore"))))}</span>}
-        <p className="text-sm text-slate-300 mt-1">{tr("Ordine del round: ")}{tr(s.order.join(' → '))}.{(official ? tr(" Avanza il segna-turni: {v0}; valgono gli OP della carta giocata.").replace("{v0}", () => String((tr(s.advancers.join(', ')) || tr("nessuna fazione")))) : tr(" Pesca extra legacy: {v0}.").replace("{v0}", () => String((tr(s.advancers.join(', ')) || tr("nessuna")))))}{(s.roundBlocked ? tr(" Questo evento blocca l’avanzamento del segna-turni.") : "")}</p>
+        <p className="text-sm text-slate-300 mt-1">{tr("Ordine del round: ")}{tr(s.order.join(' → '))}.{v14 ? (language === 'en' ? ` Event turn-marker advance: +${s.cube?.advance ?? 0}.` : ` Avanzamento del segna-turni dell’Evento: +${s.cube?.advance ?? 0}.`) : (official ? tr(" Avanza il segna-turni: {v0}; valgono gli OP della carta giocata.").replace("{v0}", () => String((tr(s.advancers.join(', ')) || tr("nessuna fazione")))) : tr(" Pesca extra legacy: {v0}.").replace("{v0}", () => String((tr(s.advancers.join(', ')) || tr("nessuna")))))}{(s.roundBlocked ? tr(" Questo evento blocca l’avanzamento del segna-turni.") : "")}</p>
         {canAct && <a href="#azioni-partita" className="inline-block underline text-red-200 mt-2 text-sm">{tr("Vai alle tue scelte ↓")}</a>}
         {busy && <p className="text-sm mt-1">{tr("Salvataggio della mossa…")}</p>}
       </div>
@@ -307,7 +316,7 @@ export default function TabletopGamePage({ onBack, previewState }: {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{localUnits.map(u => {
               const definition = UNITS.find(d => d.id === u.type)!;
               return <div key={u.id} className="rounded-lg border p-2 space-y-2" style={{ borderColor: tone[u.faction] }}><UnitImage id={u.type} name={definition.name} />
-                <p className="text-xs">{tr(u.faction)} · {(u.rotated ? (s.players[u.faction].bot ? tr("Ruotata: rientra a fine round, salvo Mantenimento automatico BOT (gratis, 1 unità per attivazione)") : tr("Ruotata: rientra a fine round, salvo Mantenimento (1 OP)")) : tr("Attiva: rientra a fine round successivo"))}</p></div>;
+                <p className="text-xs">{tr(u.faction)} · {(u.rotated ? (v14 ? (language === 'en' ? 'Rotated: returns at round end unless maintained (1 Economy cube; one free BOT maintenance per round).' : 'Ruotata: rientra a fine round, salvo Mantenimento (1 cubo Economia; 1 mantenimento BOT gratuito per round).') : s.players[u.faction].bot ? tr("Ruotata: rientra a fine round, salvo Mantenimento automatico BOT (gratis, 1 unità per attivazione)") : tr("Ruotata: rientra a fine round, salvo Mantenimento (1 OP)")) : tr("Attiva: rientra a fine round successivo"))}</p></div>;
             })}</div>
             {localInfluence.length > 0 && <p className="text-sm">{tr("Influenza permanente: ")}{localInfluence.map(i => <span key={i.id} className="mr-3" style={{color:tone[i.faction]}}>{tr(i.faction)}{tr(" · riquadro ")}{i.slot + 1}</span>)}</p>}
             <p className="text-xs text-slate-400">{tr("Presenza: ")}{FACTIONS.map(f => tr("{v0} {v1}").replace("{v0}", () => String(tr(f))).replace("{v1}", () => String(territoryPresence(s, f, selected)))).join(' · ')}</p>
@@ -347,7 +356,8 @@ export default function TabletopGamePage({ onBack, previewState }: {
         <div className="flex flex-wrap gap-3">{pending.unitIds.map(id => {
           const u = s.units.find(x => x.id === id)!; return <button key={id} className={button} aria-pressed={marked.includes(id)} onClick={() => toggle(id)}>{(marked.includes(id) ? "✓ " : "")}{(UNITS.find(d => d.id === u.type) ? displayName(UNITS.find(d => d.id === u.type)!) : undefined)} · {tr(id)}</button>;
         })}</div><button disabled={marked.length !== pending.count} className={button} onClick={() => send({ type: 'casualties', unitIds: marked })}>{tr("Conferma perdite (")}{marked.length}/{pending.count})</button></Panel>}
-      {canAct && s.phase === 'ops' && opsActor && <Panel title={tr("Operazioni · {v0} OP disponibili").replace("{v0}", () => String(budget))}>
+      {v14 && <CubeGamePlay s={s} own={own} canAct={canAct} busy={busy} selected={selected} onSelect={setSelected} onCommand={command => { void send(command); }} />}
+      {!v14 && canAct && s.phase === 'ops' && opsActor && <Panel title={tr("Operazioni · {v0} OP disponibili").replace("{v0}", () => String(budget))}>
         <div className="grid lg:grid-cols-3 gap-5">
           <div><h3 className="font-semibold mb-2">{tr("Sviluppo · 2 OP")}</h3><p className="text-xs text-slate-400 mb-3">{tr("+1 al tuo tracciato. Scegli la correlazione obbligatoria.")}</p>
             <div className="space-y-3">{TRACKS.map(track => <div key={track}><p className="text-sm mb-1">{tr(track)}</p><div className="flex flex-col gap-1">{CORRELATIONS[opsActor][track].map((c, i) => <button key={i} disabled={budget < 2} className={button + ' text-left'} onClick={() => send({ type: 'develop', track, correlation: i })}>{tr(changeText(c))}</button>)}</div></div>)}</div>
@@ -387,18 +397,18 @@ export default function TabletopGamePage({ onBack, previewState }: {
         {peekTargets.length > 0 && <div className="flex flex-wrap gap-2 my-2">{peekTargets.map(f => <button key={f} className={button} onClick={() => send({ type: 'peek', target: f })}>{tr("Guarda la mano di ")}{tr(f)}</button>)}</div>}
         {myIntel.map((entry, i) => <p key={i} className="text-sm mt-1"><strong>{tr(entry.target)}</strong> {tr(" (attivazione ")}{entry.activation}): {(entry.hand.length ? entry.hand.map(id => ((FACTION_CARDS.find(c => c.id === id) ? displayName(FACTION_CARDS.find(c => c.id === id)!) : undefined) ?? tr(id))).join(' · ') : tr("mano vuota"))}</p>)}
       </Panel>}
-      {p && own && <Panel title={tr("La tua mano · {v0} · {v1} carte").replace("{v0}", () => String(tr(own))).replace("{v1}", () => String(p.hand.length))}>
+      {p && own && (!v14 || pending?.kind === 'discard') && <Panel title={tr("La tua mano · {v0} · {v1} carte").replace("{v0}", () => String(tr(own))).replace("{v1}", () => String(p.hand.length))}>
         {pending?.kind === 'discard' && actor === own && <div className="text-amber-200"><p>{tr("Seleziona ")}{pending.count}{tr(" carte da scartare. Limite mano: ")}{pending.limit}.</p>
           <button className={button + ' mt-2'} disabled={!canAct || marked.length !== pending.count} onClick={() => send({ type: 'discard', cardIds: marked })}>{tr("Conferma scarto (")}{marked.length}/{pending.count})</button></div>}
         {!p.hand.length && <p className="text-slate-400">{tr("Mano vuota.")}{canAct && s.phase === 'activation' && <button className={button + ' ml-3'} onClick={() => send({ type: 'skip' })}>{tr("Passa attivazione")}</button>}</p>}
-        <p className="text-xs text-slate-400">{tr("Questa è soltanto la tua mano. Cambiare la plancia consultata non mostra le carte degli altri giocatori. Tocca un fronte originale per ingrandirlo e scegliere evento o OP.")}</p>
+        <p className="text-xs text-slate-400">{v14 ? (language === 'en' ? 'Only you see this hand. Select the required cards to discard.' : 'Solo tu vedi questa mano. Seleziona le carte richieste da scartare.') : tr("Questa è soltanto la tua mano. Cambiare la plancia consultata non mostra le carte degli altri giocatori. Tocca un fronte originale per ingrandirlo e scegliere evento o OP.")}</p>
         {p.hand.includes(HIDDEN) && <p className="text-sm text-slate-400">{tr("Caricamento della tua mano dal server…")}</p>}
         <div className="tabletop-hand-grid">{p.hand.map(id => {
           const c = FACTION_CARDS.find(x => x.id === id);
           if (!c) return null;
-          return <button key={id} className="tabletop-hand-card" aria-label={tr("{v0}{v1} · {v2} · {v3} OP").replace("{v0}", () => String((marked.includes(id) ? tr("Selezionata · ") : ""))).replace("{v1}", () => String(tr(c.id))).replace("{v2}", () => String(displayName(c))).replace("{v3}", () => String(c.cost))} aria-pressed={marked.includes(id)}
+          return <button key={id} className="tabletop-hand-card" aria-label={v14 ? `${marked.includes(id) ? (language === 'en' ? 'Selected · ' : 'Selezionata · ') : ''}${c.id} · ${displayName(c)} · ${language === 'en' ? 'cube limit' : 'limite cubi'} ${c.cost}` : tr("{v0}{v1} · {v2} · {v3} OP").replace("{v0}", () => String((marked.includes(id) ? tr("Selezionata · ") : ""))).replace("{v1}", () => String(tr(c.id))).replace("{v2}", () => String(displayName(c))).replace("{v3}", () => String(c.cost))} aria-pressed={marked.includes(id)}
             onClick={() => s.phase === 'discard' && actor === own ? toggle(id) : setCardId(id)}>
-            <FactionCardFace card={c}/>
+            {v14 ? <CubeCardFace card={c}/> : <FactionCardFace card={c}/>}
             <span className="tabletop-hand-hint">{(s.phase === 'discard' && actor === own ? (marked.includes(id) ? tr("✓ Selezionata per lo scarto") : tr("Seleziona per lo scarto")) : tr("Ingrandisci · scegli evento oppure OP"))}</span>
           </button>;
         })}</div>
@@ -407,10 +417,10 @@ export default function TabletopGamePage({ onBack, previewState }: {
         const front = getObjectiveCardFront(o.id);
         return <div key={o.id} className="rounded-lg border border-slate-700 p-3">{front && <img src={front} alt={tr("{v0} · {v1}").replace("{v0}", () => String(tr(o.id))).replace("{v1}", () => String(displayName(o)))} className="w-full h-auto mb-3" loading="lazy" />}<strong>{displayName(o)} · {o.points}{tr(" PV")}</strong><p className="text-sm mt-2">{displayText(o, "condition")}</p><p className={'text-sm mt-2 ' + (o.complete ? 'text-emerald-300' : 'text-slate-400')}>{(o.complete ? tr("Condizione attualmente soddisfatta") : tr("Non ancora soddisfatto"))}</p></div>;
       })}</div></Panel>}
-      <p className="text-xs text-slate-500">{tr("BOT: nessuna mano né obiettivi. Mantenimento gratuito: 1 unità ruotata per attivazione.")}{(usesLatestRules(s) && tr(" Presenza minima: senza unità, una carta BOT priva di Schieramento sostituisce il primo Sviluppo con l’unità base nello Stato stampato."))}{tr(" Sostegno automatico: Russia/Cina per Iran, Europa per Coalizione; perdite meno costose per prime. Regolamento aggiornato: un solo Scudo difendente annulla tutti i Missili balistici attaccanti. La mano usa i fronti originali del mazzo base completo; gli effetti vengono applicati dalle opzioni strutturate del catalogo.")}</p>
+      <p className="text-xs text-slate-500">{v14 ? (language === 'en' ? 'BOTs receive cube income, commit a face-down card and pay cubes for operations. One rotated unit can be maintained free per round. Neutral factions receive no cubes and play no cards; their options may still be supported. Card effects use the structured catalogue; artwork is the original base deck.' : 'I BOT ricevono la rendita, impegnano una carta coperta e pagano le Operazioni in cubi. Un’unità ruotata può essere mantenuta gratis per round. Le fazioni neutrali non ricevono cubi né giocano carte; le loro opzioni restano sostenibili. Gli effetti usano il catalogo strutturato; i fronti sono quelli originali del mazzo base.') : <>{tr("BOT: nessuna mano né obiettivi. Mantenimento gratuito: 1 unità ruotata per attivazione.")}{(usesLatestRules(s) && tr(" Presenza minima: senza unità, una carta BOT priva di Schieramento sostituisce il primo Sviluppo con l’unità base nello Stato stampato."))}{tr(" Sostegno automatico: Russia/Cina per Iran, Europa per Coalizione; perdite meno costose per prime. Regolamento aggiornato: un solo Scudo difendente annulla tutti i Missili balistici attaccanti. La mano usa i fronti originali del mazzo base completo; gli effetti vengono applicati dalle opzioni strutturate del catalogo.")}</>}</p>
     </div>
     {!previewState && gameId && <GameChat gameId={gameId} own={own} tone={tone} players={players as { faction: string | null; player_id: string | null; is_bot: boolean }[]} />}
-    {chosen && <div role="dialog" aria-modal="true" aria-label={displayName(chosen)} className="fixed inset-0 z-40 overflow-y-auto bg-black/90 p-4 md:p-8">
+      {!v14 && chosen && <div role="dialog" aria-modal="true" aria-label={displayName(chosen)} className="fixed inset-0 z-40 overflow-y-auto bg-black/90 p-4 md:p-8">
       <div className="max-w-4xl mx-auto bg-slate-900 border border-slate-600 p-5 rounded-xl space-y-4">
         <button autoFocus className={button} onClick={() => setCardId(null)}>{tr("Chiudi carta")}</button>
         <h2 className="text-xl font-bold">{tr(chosen.id)} · {displayName(chosen)}</h2>
@@ -422,8 +432,8 @@ export default function TabletopGamePage({ onBack, previewState }: {
         <button className={button + ' w-full border-red-500'} disabled={!canAct || s.phase !== 'activation' || !p?.hand.includes(chosen.id)} onClick={() => send({ type: 'begin-ops', cardId: chosen.id })}>{tr("Usa per ")}{chosen.cost}{tr(" OP")}</button>
       </div>
     </div>}
-    <CardMotion cue={motion.active} reduced={motion.reduced} speed={motion.speed} paused={motion.paused} onPause={motion.togglePaused} onDismiss={motion.dismiss}/>
-    {materials && <Materials onClose={() => setMaterials(false)} />}
+    {!v14 && <CardMotion cue={motion.active} reduced={motion.reduced} speed={motion.speed} paused={motion.paused} onPause={motion.togglePaused} onDismiss={motion.dismiss}/>}
+    {materials && <Materials variant={s.variant ?? 'classic'} onClose={() => setMaterials(false)} />}
     {aid && <PlayerAid onClose={() => setAid(false)} />}
   </main>;
 }

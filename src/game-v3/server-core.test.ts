@@ -3,10 +3,48 @@ import assert from 'node:assert/strict';
 import { FACTIONS } from './catalog-types';
 import { createGame, currentActor, type EngineState } from './engine';
 import { applyCommand, applyTimeout, HIDDEN, mergePrivate, privateView, redact, resume, runBots, substitute, turnKey, TURN_LIMIT_MS, type Caller } from './server-core';
+import { startCubeRound } from './cubes';
 
 function seeded(seed = 7) { let x = seed; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; }
 const iran: Caller = { userId: 'u-iran', faction: 'Iran', member: true, host: true, admin: false };
 const europa: Caller = { userId: 'u-eu', faction: 'Europa', member: true, host: false, admin: false };
+function cubeFixture() {
+  const s=createGame({bots:[],variant:'v14',mode:'breve'},seeded(19));
+  startCubeRound(s); s.pending=null; s.phase='activation';
+  return s;
+}
+test('v14: public state cannot distinguish hidden committed cards or sealed bid values',()=>{
+  const a=cubeFixture();
+  a.cube!.committed={Iran:a.players.Iran.hand[0],Europa:a.players.Europa.hand[0]};
+  a.cube!.secret={Iran:{option:1,count:2,color:'Militare'},Europa:{option:0,count:1}};
+  const b=structuredClone(a);
+  b.cube!.committed.Iran=a.players.Iran.hand[1];
+  b.cube!.secret.Iran={option:2,count:3,color:'Diplomazia'};
+  const before=JSON.stringify(a);
+  assert.deepEqual(redact(a),redact(b));
+  assert.equal(JSON.stringify(a),before,'redaction must not mutate the authoritative save');
+  assert.deepEqual(redact(a).cube!.pools,a.cube!.pools,'sealed bids do not debit inventories before reveal');
+  const own=mergePrivate(redact(a),'Iran',privateView(a,'Iran'));
+  assert.equal(own.cube!.committed.Iran,a.cube!.committed.Iran);
+  assert.equal(own.cube!.committed.Europa,HIDDEN);
+  assert.deepEqual(own.cube!.secret.Iran,a.cube!.secret.Iran);
+  assert.deepEqual(own.cube!.secret.Europa,{option:-1,count:0});
+  const next=redact(a); next.cube!.secretSlot++;
+  assert.deepEqual(mergePrivate(next,'Iran',privateView(a,'Iran')).cube!.secret.Iran,{option:-1,count:0},'late private views must not resurrect previous-slot bids');
+});
+test('v14: own simultaneous commit is accepted out of order, never on behalf of another faction',()=>{
+  const s=cubeFixture(); s.turnIndex=s.order.indexOf('Iran');
+  const cmd={type:'commit-card' as const,cardId:s.players.Europa.hand[0]};
+  assert.throws(()=>applyCommand(s,iran,'Europa',cmd),/solo la tua fazione/);
+  assert.throws(()=>applyCommand(s,{...europa,member:false},'Europa',cmd),/Non partecipi/);
+  const next=applyCommand(s,europa,'Europa',cmd,seeded(20));
+  assert.equal(next.cube!.committed.Europa,cmd.cardId);
+  assert.throws(()=>applyCommand(next,europa,'Europa',cmd),/turno|impegnata/);
+});
+test('v14: each new sealed slot gets a new timeout context even for the same nominated actor',()=>{
+  const a=cubeFixture(), b=structuredClone(a); b.cube!.secretSlot++;
+  assert.notEqual(turnKey(a),turnKey(b));
+});
 function start(rng = seeded()) {
   return runBots(createGame({ bots: ['Coalizione', 'Russia', 'Cina'], mode: 'breve', rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' }, rng), rng);
 }

@@ -5,14 +5,21 @@
  */
 import { FACTIONS, type Faction } from './catalog-types';
 import { AI_LEVELS, currentActor, reduce, setStandIn, type AiLevel, type Command, type EngineState, type GameMode, type RNG } from './engine';
+import type { GameVariant } from './variants';
+import { canSubmitCube, type CubeBid } from './cubes';
+import type { Track } from './catalog-types';
 
 export const HIDDEN = '?';
 export const TURN_LIMIT_MS = 24 * 60 * 60 * 1000;
 
-export interface PrivateView { hand: string[]; objectives: string[]; intel: EngineState['intel'][Faction] }
+export interface PrivateView {
+  hand: string[]; objectives: string[]; intel: EngineState['intel'][Faction];
+  cube?: { context: string; committed?: string | null; secret?: CubeBid & { color?: Track } };
+}
 export interface PublicTabletop { revision: number; state: EngineState; redacted: true; turnStartedAt: string }
 
 const mask = (ids: string[]) => ids.map(() => HIDDEN);
+const cubeContext = (s: EngineState) => s.cube ? `${s.round}:${s.lap}:${s.cube.stage}:${s.cube.secretSlot}` : '';
 
 /** Copia pubblica: a partita conclusa tutto torna visibile. */
 export function redact(state: EngineState): EngineState {
@@ -27,11 +34,26 @@ export function redact(state: EngineState): EngineState {
   s.specialReserve = mask(s.specialReserve);
   s.eventDeck = mask(s.eventDeck);
   for (const f of FACTIONS) for (const t of Object.keys(s.botDecks[f]) as (keyof EngineState['botDecks'][Faction])[]) s.botDecks[f][t] = mask(s.botDecks[f][t]);
+  if (s.cube) {
+    for (const f of FACTIONS) {
+      if (s.cube.committed[f]) s.cube.committed[f] = HIDDEN;
+      // Readiness is public, option, colour and amount are not. Inventories
+      // are unchanged until simultaneous reveal (the engine's invariant).
+      if (s.cube.secret[f]) s.cube.secret[f] = { option: -1, count: 0 };
+    }
+    s.cube.botActions = {};
+  }
   return s;
 }
 
 export function privateView(state: EngineState, faction: Faction): PrivateView {
-  return { hand: [...state.players[faction].hand], objectives: [...state.players[faction].objectives], intel: structuredClone(state.intel[faction]) };
+  const view: PrivateView = { hand: [...state.players[faction].hand], objectives: [...state.players[faction].objectives], intel: structuredClone(state.intel[faction]) };
+  if (state.cube) {
+    view.cube = { context: cubeContext(state) };
+    if (faction in state.cube.committed) view.cube.committed = state.cube.committed[faction];
+    if (state.cube.secret[faction]) view.cube.secret = structuredClone(state.cube.secret[faction]);
+  }
+  return view;
 }
 
 /** Il browser rimette nella copia pubblica i dati privati del proprio posto. */
@@ -42,6 +64,12 @@ export function mergePrivate(state: EngineState, faction: Faction | null, mine: 
   if (mine.hand.length === s.players[faction].hand.length) s.players[faction].hand = [...mine.hand];
   s.players[faction].objectives = [...mine.objectives];
   s.intel[faction] = structuredClone(mine.intel);
+  // A late private update from a preceding round/slot must not resurrect a
+  // sealed choice. Never copy other factions' entries from private payloads.
+  if (s.cube && mine.cube?.context === cubeContext(s)) {
+    if (faction in s.cube.committed && mine.cube.committed !== undefined) s.cube.committed[faction] = mine.cube.committed;
+    if (s.cube.secret[faction] && mine.cube.secret) s.cube.secret[faction] = structuredClone(mine.cube.secret);
+  }
   return s;
 }
 
@@ -67,7 +95,7 @@ export interface Caller { userId: string; faction: Faction | null; member: boole
 export function applyCommand(state: EngineState, caller: Caller, actor: Faction, command: Command, rng: RNG = Math.random): EngineState {
   if (!caller.member) throw new Error('Non partecipi a questa partita.');
   const current = currentActor(state);
-  if (actor !== current) throw new Error('Non è il turno di questa fazione.');
+  if (actor !== current && !canSubmitCube(state, actor, command.type)) throw new Error('Non è il turno di questa fazione.');
   const botChoice = state.players[actor].bot && state.pending?.kind === 'bot-influence' && command.type === 'bot-influence';
   if (!botChoice) {
     if (command.type === 'advance-bot') throw new Error('I BOT vengono fatti giocare dal server.');
@@ -98,7 +126,7 @@ export function resume(state: EngineState, caller: Caller): EngineState {
 /** Quando cambia chi deve muovere riparte il conteggio delle 24 ore. */
 export function turnKey(state: EngineState) {
   const a = currentActor(state);
-  return `${a ?? '-'}:${state.activation}:${state.phase}:${a && state.players[a].bot ? 'bot' : 'human'}`;
+  return `${a ?? '-'}:${state.activation}:${state.phase}:${a && state.players[a].bot ? 'bot' : 'human'}${state.cube ? ':' + cubeContext(state) : ''}`;
 }
 
 export interface Seat { faction: string; player_id: string | null; is_bot: boolean }
@@ -117,7 +145,8 @@ export function applyAiCommand(state: EngineState, command: Command, rng: RNG = 
   return runBots(reduce(state, ai.faction, command, rng), rng);
 }
 /** Controlli dell'avvio: posti umani validi, neutrali solo nei posti vuoti, modalità. */
-export function planStart(roster: Seat[], neutrals: Faction[], requested?: GameMode, gameLength?: unknown, ai: Partial<Record<Faction, AiLevel>> = {}) {
+export function planStart(roster: Seat[], neutrals: Faction[], requested?: GameMode, gameLength?: unknown, ai: Partial<Record<Faction, AiLevel>> = {}, variant: GameVariant = 'classic') {
+  if (variant !== 'classic' && variant !== 'v14') throw new Error('Modalità di gioco sconosciuta.');
   const humans = roster.filter(p => p.player_id && !p.is_bot);
   if (!humans.length || humans.some(p => !FACTIONS.includes(p.faction as Faction))) throw new Error('Seleziona una fazione prima di iniziare.');
   const empty = FACTIONS.filter(f => !humans.some(p => p.faction === f));
@@ -125,5 +154,5 @@ export function planStart(roster: Seat[], neutrals: Faction[], requested?: GameM
   // Un giocatore che si siede all'ultimo momento ha la precedenza: il suo posto non resta all'IA.
   const aiSeats = Object.fromEntries((Object.entries(ai) as [Faction, AiLevel][]).filter(([f, level]) => empty.includes(f) && !neutrals.includes(f) && AI_LEVELS.includes(level))) as Partial<Record<Faction, AiLevel>>;
   const mode = requested ?? (['breve', 'media', 'lunga'].includes(String(gameLength)) ? gameLength as GameMode : 'media');
-  return { empty, bots: empty.filter(f => !neutrals.includes(f) && !aiSeats[f]), neutrals, ai: aiSeats, mode, limit: mode === 'breve' ? 30 : mode === 'media' ? 60 : 80 };
+  return { empty, bots: empty.filter(f => !neutrals.includes(f) && !aiSeats[f]), neutrals, ai: aiSeats, mode, variant, limit: mode === 'breve' ? 30 : mode === 'media' ? 60 : 80 };
 }

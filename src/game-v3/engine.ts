@@ -2,6 +2,7 @@ import { FACTIONS, TRACKS, type Faction, type Track, type GlobalTrack, type Trac
 import { FACTION_CARDS, EVENTS, BOT_CARDS, BOT_INFLUENCE, OBJECTIVES, UNITS, TERRITORIES, CORRELATIONS, INITIAL_TRACKS } from './catalog';
 import { objectiveComplete } from './objectives';
 import { botCondition, botPlan, weakestTrack, chooseBotCorrelation, chooseBotControlBonus, type BotAction } from './bots';
+import { isV14, cubeActor, canSubmitCube, startCubeRound, configureCubeEvent, resumeCubes, reduceCubes, type CubeState, type CubeCommand, type CubeOperation, type CubeHooks } from './cubes';
 
 export type RNG = () => number;
 export interface PlayerState {
@@ -29,6 +30,8 @@ type Effect =
   | { kind: 'closure-control'; territoryId: string }
   | { kind: 'closure-score' | 'closure-units' | 'closure-refill' };
 export interface EngineState {
+  /** Absent means classic: never implicitly migrate an existing save. */
+  variant?: 'classic' | 'v14'; cube?: CubeState;
   version: 3; phase: 'activation' | 'ops' | 'veto' | 'support' | 'casualty' | 'discard' | 'control' | 'bot-influence' | 'ended';
   /** Absent on persisted games from the previous rulebook: never migrate them implicitly. */
   rulesRevision?: '2026-11-16' | '2026-11-21'; mode?: GameMode; turnMarker?: number;
@@ -67,6 +70,7 @@ export function snapshot(s: Pick<EngineState, 'actualRound' | 'players' | 'globa
   return { round, points: record(f => s.players[f].points), tracks: record(f => ({ ...s.players[f].tracks })), globals: { ...s.globals } };
 }
 export type Command =
+  | CubeCommand
   | { type: 'play-event'; cardId: string; option: number }
   | { type: 'begin-ops'; cardId: string }
   | { type: 'develop'; track: Track; correlation: number }
@@ -225,6 +229,7 @@ function shuffle<T>(input: readonly T[], rng: RNG): T[] {
 }
 function record<T>(fn: (f: Faction) => T): Record<Faction, T> { return Object.fromEntries(FACTIONS.map(f => [f, fn(f)])) as Record<Faction, T>; }
 export function currentActor(s: EngineState): Faction | null {
+  if (isV14(s)) return s.phase === 'ended' ? null : s.pending?.actor ?? cubeActor(s);
   return s.phase === 'ended' ? null : s.pending?.actor ?? s.ops?.actor ?? s.order[s.turnIndex] ?? null;
 }
 /** Stretto di Hormuz e Stati che vi si affacciano. */
@@ -284,6 +289,7 @@ function takeCard(s: EngineState, actor: Faction, id: string) {
   hand.splice(i, 1); dispose(s, id); return cardDef(id);
 }
 function moveTurnMarker(s: EngineState, actor: Faction, cost: number) {
+  if (isV14(s)) return;
   if (!usesOfficialRules(s) || s.roundBlocked || !s.advancers.includes(actor)) return;
   const before = s.turnMarker ?? 0; s.turnMarker = before + cost;
   s.log.push(`Segna-turni: ${before} → ${s.turnMarker} (${actor}, ${cost} OP della carta).`);
@@ -292,6 +298,7 @@ function startRound(s: EngineState, rng: RNG) {
   s.lap = 1; s.turnIndex = 0; s.ops = null; s.pending = null; s.queue = []; s.phase = 'activation';
   if (usesOfficialRules(s)) { s.roundClosure = false; s.lastBotCards = {}; }
   FACTIONS.forEach(f => { s.players[f].vetoUsed = false; s.players[f].dividendUsed = false; });
+  if (isV14(s)) startCubeRound(s); // income precedes the Event
   if (usesOfficialRules(s) && !s.eventDeck.length) {
     s.eventDeck = shuffle(EVENTS.map(e => e.id), rng);
     s.log.push('Mazzo Eventi esaurito: gli Eventi vengono rimescolati.');
@@ -301,8 +308,11 @@ function startRound(s: EngineState, rng: RNG) {
   s.order = [...new Set([...e.order, ...FACTIONS])]; s.advancers = [...e.advancers];
   s.log.push(`Round ${s.round} (${s.actualRound}): [${e.id}] ${e.name}`);
   e.changes.forEach(c => externalChange(s, c)); globals(s, e.globals);
+  if (isV14(s) && !s.result) configureCubeEvent(s);
 }
-export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; ai?: Partial<Record<Faction, AiLevel>>; mode?: GameMode; rulesRevision?: EngineState['rulesRevision']; botInfluenceEdition?: EngineState['botInfluenceEdition'] }, rng: RNG = Math.random): EngineState {
+export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; ai?: Partial<Record<Faction, AiLevel>>; mode?: GameMode; rulesRevision?: EngineState['rulesRevision']; botInfluenceEdition?: EngineState['botInfluenceEdition']; variant?: EngineState['variant'] }, rng: RNG = Math.random): EngineState {
+  assert(!options.variant || options.variant === 'classic' || options.variant === 'v14', 'Variante sconosciuta');
+  assert(options.variant !== 'v14' || FACTIONS.some(f => !options.neutrals?.includes(f)), 'Serve almeno una fazione attiva');
   assert(options.bots.every(f => FACTIONS.includes(f)), 'Fazione BOT sconosciuta');
   assert((options.neutrals ?? []).every(f => FACTIONS.includes(f) && !options.bots.includes(f)), 'Fazioni neutrali non valide');
   assert(!options.mode || ['breve', 'media', 'lunga'].includes(options.mode), 'Modalità sconosciuta');
@@ -310,7 +320,8 @@ export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; ai?
   assert(ai.every(([f, level]) => FACTIONS.includes(f) && !options.bots.includes(f) && !options.neutrals?.includes(f) && AI_LEVELS.includes(level)), 'Posti IA non validi');
   const s: EngineState = {
     version: 3, phase: 'activation', round: 1, actualRound: 1, lap: 1, turnIndex: 0, activation: 1,
-    rulesRevision: options.rulesRevision ?? '2026-11-16', mode: options.mode ?? 'media', turnMarker: 0,
+    rulesRevision: options.variant === 'v14' ? '2026-11-21' : options.rulesRevision ?? '2026-11-16', mode: options.mode ?? 'media', turnMarker: 0,
+    ...(options.variant ? { variant: options.variant } : {}),
     ...(options.botInfluenceEdition ? {botInfluenceEdition: options.botInfluenceEdition} : {}),
     influence: [], nextInfluence: 1, lastBotCards: {}, roundClosure: false,
     players: record(f => ({ bot: options.bots.includes(f), neutral: options.neutrals?.includes(f) ?? false, tracks: { ...INITIAL_TRACKS[f] }, points: 0, hand: [], objectives: [], vetoUsed: false })),
@@ -323,6 +334,7 @@ export function createGame(options: { bots: Faction[]; neutrals?: Faction[]; ai?
     intel: record(() => []), result: null, log: [],
     ...(ai.length ? { ai: Object.fromEntries(ai) } : {}),
   };
+  if (isV14(s)) s.botInfluenceEdition = '2026-11-22';
   if (usesLatestRules(s)) { s.deck = shuffle(FACTION_CARDS.map(c => c.id), rng); s.specialReserve = []; s.history = [snapshot(s, 0)]; }
   FACTIONS.forEach(f => {
     if (!s.players[f].bot && !s.players[f].neutral) {
@@ -433,6 +445,7 @@ function endRound(s: EngineState, rng: RNG) {
   }
 }
 function finish(s: EngineState, rng: RNG) {
+  if (isV14(s)) { resumeCubes(s, cubeHooks, rng); return; }
   s.ops = null; s.pending = null; s.combat = null; s.queue = []; s.phase = 'activation'; s.activation++;
   s.turnIndex++;
   if (s.turnIndex >= s.order.length) {
@@ -535,6 +548,7 @@ function drain(s: EngineState, rng: RNG) {
   if (s.phase === 'ended') return;
   s.pending = null;
   if (s.roundClosure) { s.discardQueue = [...s.order]; promptDiscard(s, rng); return; }
+  if (isV14(s)) { resumeCubes(s, cubeHooks, rng); return; }
   if (s.continuation === 'ops') s.phase = 'ops'; else finish(s, rng);
 }
 function development(s: EngineState, actor: Faction, track: Track, correlation: number) {
@@ -800,11 +814,39 @@ function standInResolve(s: EngineState, actor: Faction, rng: RNG): boolean {
   }
   return false;
 }
+const cubeHooks: CubeHooks = {
+  draw, dispose, drain, endRound,
+  develop: (s, actor, track, correlation) => {
+    // Chapter 5: BOT effects never trigger correlations.
+    if (s.players[actor].bot) changeTrack(s, {faction: actor, track, delta: 1});
+    else development(s, actor, track, correlation);
+  },
+  pressure: (s, actor, track, delta) => globals(s, [{track, delta}], actor),
+  deploy: (s, actor, c) => deployment(s, actor, c.unitId, c.territoryId, c.target, c.diplomacyEffect),
+  influence: placeInfluence, maintain: (s, actor, id) => { renewUnit(s, actor, id); },
+  attack: beginAttack,
+  resolve: (s, slot, index) => {
+    const card = cardDef(slot.cardId), o = card.options[index];
+    s.log.push('Slot v14: [' + card.id + '] opzione ' + (index + 1) + ', a favore di ' + o.boost.faction + '.');
+    s.queue = [
+      {kind: 'track', change: o.boost},
+      {kind: 'correlation', change: o.correlation},
+      {kind: 'globals', changes: o.globals, responsible: o.boost.faction},
+      ...FACTIONS.filter(f => !s.players[f].bot && !s.players[f].neutral && f !== o.boost.faction && slot.bids[f]?.option === index && (slot.bids[f]?.count ?? 0) > 0)
+        .map(actor => ({kind: 'reward' as const, actor, favored: o.boost.faction, unlock: false})),
+    ];
+  },
+};
 export function reduce(state: EngineState, actor: Faction, command: Command, rng: RNG = Math.random): EngineState {
   // Copy first: thrown validation and interrupted effects never mutate the caller's JSON state.
   const s: EngineState = structuredClone(state);
   assert(s.version === 3 && s.phase !== 'ended', 'Partita terminata o versione non valida');
-  assert(FACTIONS.includes(actor) && actor === currentActor(s), 'Non è il turno di questa fazione');
+  assert(FACTIONS.includes(actor) && (actor === currentActor(s) || isV14(s) && canSubmitCube(s, actor, command.type)), 'Non è il turno di questa fazione');
+  if (isV14(s) && !s.pending && !s.roundClosure && command.type !== 'peek') {
+    assert(s.cube, 'Salvataggio v14 privo dello stato cubi');
+    assert(['commit-card','contest-bid','contest-pass','secret-bid','pass-operation','develop','pressure','deploy','influence','destabilize','maintain','attack','advance-bot'].includes(command.type), 'Comando classico non disponibile in v14');
+    reduceCubes(s, actor, command as CubeCommand | CubeOperation | {type: 'advance-bot'}, cubeHooks, rng); return s;
+  }
   if (command.type === 'bot-influence') {
     const p = s.pending;
     assert(usesOfficialRules(s) && s.roundClosure && s.phase === 'bot-influence' && p?.kind === 'bot-influence' && s.players[actor].bot, 'Nessuna Influenza BOT pendente');

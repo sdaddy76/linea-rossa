@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { AiLevel, Command, EngineState, GameMode } from './engine';
+import type { GameVariant } from './variants';
 import type { Faction } from './catalog-types';
 import { mergePrivate, type PrivateView } from './server-core';
 
@@ -31,8 +32,15 @@ export function toSaved(view: ServerView, faction: Faction | null): SavedTableto
   return { revision: view.revision, state: mergePrivate(view.state, faction, view.mine), turnStartedAt: view.turnStartedAt };
 }
 
-export async function initializeTabletop(gameId: string, _userId: string, requestedMode?: GameMode, requestedNeutrals: Faction[] = [], ai: Partial<Record<Faction, AiLevel>> = {}) {
-  return call({ action: 'start', gameId, mode: requestedMode, neutrals: requestedNeutrals, ai });
+export async function initializeTabletop(gameId: string, _userId: string, requestedMode?: GameMode, requestedNeutrals: Faction[] = [], ai: Partial<Record<Faction, AiLevel>> = {}, variant: GameVariant = 'classic') {
+  if (variant !== 'classic' && variant !== 'v14') throw new Error('Modalità di gioco sconosciuta.');
+  // Never let an older backend silently start a Classic game after a v14 choice.
+  if (variant === 'v14') {
+    const capability = await supabase.functions.invoke('tabletop', { body: { action: 'capabilities' } });
+    if (capability.error || !capability.data?.variants?.includes('v14'))
+      throw new Error('La modalità v14 richiede l’aggiornamento del server di gioco. Nessuna partita è stata avviata.');
+  }
+  return call({ action: 'start', gameId, mode: requestedMode, neutrals: requestedNeutrals, ai, variant });
 }
 /** Turno di un posto IA: il server chiede le mosse all'agente e le applica (anche più di una). */
 export async function aiStep(gameId: string, faction: Faction | null) {

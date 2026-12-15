@@ -5,6 +5,7 @@
 import { reduce, type EngineState } from '../engine';
 import { runBots } from '../server-core';
 import { FACTIONS, TRACKS, type Faction } from '../catalog-types';
+import { FACTION_CARDS } from '../catalog';
 import { candidateCommands } from './legal';
 
 type RNG = () => number;
@@ -17,9 +18,21 @@ function shuffle<T>(list: T[], rng: RNG): T[] {
 export function determinize(state: EngineState, me: Faction, rng: RNG): EngineState {
   const s: EngineState = structuredClone({ ...state, log: [], history: [] });
   const hidden = FACTIONS.filter(f => f !== me && !s.players[f].bot && !s.players[f].neutral);
-  const pool = [...s.deck, ...hidden.flatMap(f => s.players[f].hand)];
+  const committed = s.variant === 'v14' && s.cube?.stage === 'commit'
+    ? FACTIONS.filter(f => f !== me && typeof s.cube!.committed[f] === 'string') : [];
+  const pool = [...s.deck, ...hidden.flatMap(f => s.players[f].hand), ...committed.map(f => s.cube!.committed[f]!)];
   shuffle(pool, rng);
   for (const f of hidden) { const n = s.players[f].hand.length; s.players[f].hand = pool.splice(0, n); }
+  for (const f of committed) s.cube!.committed[f] = pool.shift()!;
+  if (s.variant === 'v14' && s.cube?.stage === 'contest' && s.cube.contest === 'secret') {
+    // Opponents' sealed submissions are hidden information, not search oracles.
+    const card = FACTION_CARDS.find(c => c.id === s.cube!.slots[s.cube!.secretSlot]?.cardId);
+    if (card) for (const f of FACTIONS) if (f !== me && s.cube.secret[f]) {
+      const option = Math.floor(rng() * card.options.length), color = card.options[option].boost.track;
+      const max = Math.min(card.cost, s.cube.pools[f][color]);
+      s.cube.secret[f] = {option, count: Math.floor(rng() * (max + 1))};
+    }
+  }
   s.deck = pool;
   shuffle(s.eventDeck, rng);
   for (const f of FACTIONS) for (const t of TRACKS) if (s.botDecks[f]?.[t]) shuffle(s.botDecks[f][t], rng);

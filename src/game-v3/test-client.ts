@@ -56,11 +56,12 @@ async function invoke(name: string, { body }: { body: Record<string, unknown> })
   const view = () => ({ data: { revision: server.row!.revision, state: core.redact(server.row!.state), turnStartedAt: server.row!.turnStartedAt,
     mine: caller.faction ? core.privateView(server.row!.state, caller.faction) : null }, error: null });
   try {
+    if (body.action === 'capabilities') return {data:{variants:['classic','v14'],protocol:'cube-v14-1'},error:null};
     if (body.action === 'start') {
       if (!caller.host) return fail('Solo il creatore può avviare la partita.');
       if (server.row) return view();
-      const plan = core.planStart(database.members, (body.neutrals as never) ?? [], body.mode as never, database.game.game_length, (body.ai as never) ?? {});
-      server.row = { revision: 1, state: core.runBots(engine.createGame({ bots: plan.bots, neutrals: plan.neutrals, ai: plan.ai, mode: plan.mode, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' })), turnStartedAt: new Date(0).toISOString() };
+      const plan = core.planStart(database.members, (body.neutrals as never) ?? [], body.mode as never, database.game.game_length, (body.ai as never) ?? {}, body.variant as never);
+      server.row = { revision: 1, state: core.runBots(engine.createGame({ bots: plan.bots, neutrals: plan.neutrals, ai: plan.ai, mode: plan.mode, variant: plan.variant, rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22' })), turnStartedAt: new Date(0).toISOString() };
       database.game = { ...database.game, status: 'active', game_length: plan.mode, track_limit: plan.limit, max_turns: plan.limit };
       return view();
     }

@@ -8,6 +8,7 @@ import { initializeTabletop, readTabletop } from '@/game-v3/online';
 import { Materials } from '@/game-v3/Materials';
 import { openedAt } from '@/pages/lobby/sala';
 import { ReadabilityFrame } from '@/pages/lobby/Readability';
+import { VariantPicker, type GameVariant } from '@/game-v3/variants';
 
 interface Player { id: string; faction: string; player_id: string | null; is_bot: boolean; profile?: { username: string } | null }
 interface Props {
@@ -17,15 +18,17 @@ interface Props {
   /** Gioco in solitaria: livello IA per tutti i posti liberi (assente = BOT del regolamento). */
   initialAi?: AiLevel;
   tabletopMode?: GameMode;
+  gameVariant?: GameVariant;
   highReadability?: boolean; onToggleReadability?: () => void;
 }
-export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, profile, isHost, onGameStart, onLeave, initialFaction, autoStart, initialAi, tabletopMode, highReadability = false, onToggleReadability = () => {} }: Props) {
+export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, profile, isHost, onGameStart, onLeave, initialFaction, autoStart, initialAi, tabletopMode, gameVariant, highReadability = false, onToggleReadability = () => {} }: Props) {
   const { language } = useLanguage();
   const [players, setPlayers] = useState<Player[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [materials, setMaterials] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>(tabletopMode ?? 'media');
+  const [variant, setVariant] = useState<GameVariant>(gameVariant ?? 'classic');
   const [neutrals, setNeutrals] = useState<Faction[]>([]);
   const [aiSeats, setAiSeats] = useState<Partial<Record<Faction, AiLevel>>>(() =>
     initialAi ? Object.fromEntries(FACTIONS.filter(f => f !== initialFaction).map(f => [f, initialAi])) : {});
@@ -105,13 +108,13 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
     try {
       const free = (f: Faction) => !players.some(p => p.faction === f && p.player_id && !p.is_bot);
       await initializeTabletop(gameId, profile.id, gameMode, neutrals.filter(free),
-        Object.fromEntries((Object.entries(aiSeats) as [Faction, AiLevel][]).filter(([f]) => free(f))));
+        Object.fromEntries((Object.entries(aiSeats) as [Faction, AiLevel][]).filter(([f]) => free(f))), variant);
       startCallback.current(factionRef.current);
     } catch (err) {
       launched.current = false;
       if (mounted.current) setError(err instanceof Error ? err.message : 'Avvio non riuscito. Riprova.');
     } finally { if (mounted.current) setBusy(false); }
-  }, [gameId, profile.id, gameMode, neutrals, aiSeats, players]);
+  }, [gameId, profile.id, gameMode, neutrals, aiSeats, players, variant]);
   useEffect(() => {
     if (initialFaction && isHost && !initialChosen.current) {
       initialChosen.current = true;
@@ -165,6 +168,7 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
         })}</div>
       </section>
       {isHost && <section className="p-5 rounded-xl bg-slate-900 border border-slate-700">
+        <VariantPicker value={variant} onChange={setVariant} disabled={busy} id="waiting-game-variant"/>
         <label htmlFor="waiting-game-mode" className="block font-bold mb-2">{t("Durata della partita")}</label>
         <select id="waiting-game-mode" className="w-full rounded-lg bg-slate-800 border border-slate-600 p-3" disabled={busy}
           value={gameMode} onChange={event => setGameMode(event.target.value as GameMode)}>
@@ -189,7 +193,7 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
         </fieldset>
       </section>}
       <section className="text-sm text-slate-300 space-y-2 p-5 border border-slate-700 rounded-xl">
-        <p>{t("Regolamento v3.11: due attivazioni per fazione, segnalini Influenza nei riquadri, unità accanto allo Stato (massimo 5 per tipo), controllo dato da unità + Influenza.")}</p>
+        <p>{variant === 'v14' ? (language === 'en' ? 'v14: simultaneous cards, open or secret contests according to the event, coloured cubes instead of OP. The choice is fixed when the game starts.' : 'v14: carte simultanee, contesa a turno o segreta secondo l’Evento, cubi colorati al posto degli OP. La scelta viene fissata all’avvio.') : t("Regolamento v3.11: due attivazioni per fazione, segnalini Influenza nei riquadri, unità accanto allo Stato (massimo 5 per tipo), controllo dato da unità + Influenza.")}</p>
         <p>{t("Durata: soglia segna-turni 30 / 60 / 80 secondo la modalità; gli eventi di blocco fermano l’avanzamento. Nessuna unità iniziale gratuita.")}</p>
         <p>{t("Nel nuovo mazzo BOT tutte le carte riportano lo Stato dell’Influenza a fine round e il piazzamento è automatico. Le partite già avviate mantengono la scelta manuale prevista dal loro salvataggio.")}</p>
         <button className="underline text-red-300" onClick={() => setMaterials(true)}>{t("Sfoglia carte, tabellone, plance e regolamento")}</button>
@@ -199,6 +203,6 @@ export default function WaitingRoom({ gameId, gameCode, gameName, isPublic, prof
         {busy ? t("Preparazione della partita…") : t("Avvia partita · completa i posti con BOT")}</button>
         : <p className="text-center text-slate-300">{mine ? t("Fazione pronta. In attesa dell’host.") : t("Scegli una fazione per partecipare.")}</p>}
     </div>
-  </main>{materials && <Materials onClose={() => setMaterials(false)} />}
+  </main>{materials && <Materials onClose={() => setMaterials(false)} variant={variant}/>}
   </ReadabilityFrame>;
 }
