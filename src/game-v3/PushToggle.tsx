@@ -1,3 +1,4 @@
+import { t as tr, useLanguage } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -53,6 +54,7 @@ export const testPush = () => call<{ devices: number; sent: number }>({ action: 
 
 /** Pulsante "Avvisami quando tocca a me": notifica anche a sito chiuso. */
 export function PushToggle({ className }: { className: string }) {
+  useLanguage();
   const [status, setStatus] = useState<Status>('off');
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -61,7 +63,7 @@ export function PushToggle({ className }: { className: string }) {
     void currentSubscription().then(sub => setStatus(sub ? 'on' : 'off')).catch(() => {});
   }, []);
   if (status === 'unsupported') return <button className={className} onClick={() => setMessage('Su iPhone e iPad: Condividi → Aggiungi alla schermata Home, poi apri il sito dall’icona e attiva gli avvisi.')}
-    title="Notifiche non disponibili in questo browser">🔕 Avvisi non disponibili{message && <span className="block text-[10px] font-normal">{message}</span>}</button>;
+    title={tr("Notifiche non disponibili in questo browser")}>{tr("🔕 Avvisi non disponibili")}{message && <span className="block text-[10px] font-normal">{tr(message)}</span>}</button>;
   const toggle = async () => {
     const was = status; setStatus('working'); setMessage('');
     try { if (was === 'on') { await disablePush(); setStatus('off'); } else { await enablePush(); setStatus('on'); setMessage('Avvisi attivi su questo dispositivo.'); } }
@@ -74,10 +76,10 @@ export function PushToggle({ className }: { className: string }) {
   };
   return <span className="inline-flex flex-wrap items-center gap-2">
     <button className={className} aria-pressed={status === 'on'} disabled={status === 'working' || status === 'denied'} onClick={toggle}
-      title={status === 'denied' ? 'Notifiche bloccate: riattivale nelle impostazioni del browser per questo sito' : 'Ricevi un avviso quando è il tuo turno, anche a sito chiuso'}>
-      {status === 'on' ? '🔔 Avvisi attivi' : status === 'denied' ? '🔕 Avvisi bloccati' : status === 'working' ? 'Attivazione…' : '🔔 Avvisami quando tocca a me'}
+      title={(status === 'denied' ? tr("Notifiche bloccate: riattivale nelle impostazioni del browser per questo sito") : tr("Ricevi un avviso quando è il tuo turno, anche a sito chiuso"))}>
+      {(status === 'on' ? tr("🔔 Avvisi attivi") : (status === 'denied' ? tr("🔕 Avvisi bloccati") : (status === 'working' ? tr("Attivazione…") : tr("🔔 Avvisami quando tocca a me"))))}
     </button>
-    {status === 'on' && <button className={className} onClick={test}>Prova</button>}
-    {message && <span role="status" className="text-[11px] text-slate-300 max-w-[18rem]">{message}</span>}
+    {status === 'on' && <button className={className} onClick={test}>{tr("Prova")}</button>}
+    {message && <span role="status" className="text-[11px] text-slate-300 max-w-[18rem]">{tr(message)}</span>}
   </span>;
 }

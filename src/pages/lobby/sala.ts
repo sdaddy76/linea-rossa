@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { Game } from '@/types/game';
 import { FACTIONS, type Faction } from '@/game-v3/catalog-types';
 
@@ -29,10 +30,10 @@ export function tableSeats(game: RoomGame, userId: string) {
   };
 }
 
-export function openedAt(value: string) {
+export function openedAt(value: string, language: 'it' | 'en' = 'it') {
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'Data non disponibile';
-  return new Intl.DateTimeFormat('it-IT', {
+  if (!Number.isFinite(date.getTime())) return t('Data non disponibile');
+  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'it-IT', {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   }).format(date);

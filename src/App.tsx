@@ -24,6 +24,7 @@ import NotFound from "./pages/not-found/Index";
 import UserAnalytics from '@/pages/admin/UserAnalytics';
 import { endAccessTracking, beginAccessTracking } from '@/lib/accessTracking';
 import { isLineaRossaAdmin } from '@/lib/admin';
+import { LanguageSwitch, useLanguage } from '@/i18n';
 
 const queryClient = new QueryClient();
 
@@ -31,6 +32,7 @@ const queryClient = new QueryClient();
 // Router principale con autenticazione + navigazione
 // ------------------------------------------------
 function AppRouter() {
+  useLanguage();
   const { profile, session, game, gameState, initAuth, loadGame, resetGame, subscribeToGame, logout } = useOnlineGameStore();
 
   // ── Rilevamento sincrono type=recovery PRIMA di qualsiasi render ──────────
@@ -221,6 +223,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <LanguageSwitch />
       <AppRouter />
     </TooltipProvider>
   </QueryClientProvider>

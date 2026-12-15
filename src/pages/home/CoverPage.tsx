@@ -1,3 +1,4 @@
+import { t, useLanguage, assetUrl } from '@/i18n';
 // =============================================
 // LINEA ROSSA — Copertina del gioco
 // Prima schermata: titolo, ambientazione, accesso
@@ -141,6 +142,7 @@ const FACTION_FLAGS = [
 ];
 
 export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
+  useLanguage();
   const stats = useLiveStats();
   const [showAid,setShowAid] = useState(false);
   const [showMaterials,setShowMaterials] = useState(false);
@@ -172,9 +174,7 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
         {/* Sottotitolo ambientazione */}
         <div className="mb-6 flex items-center gap-3">
           <div className="h-px w-16" style={{ background: 'linear-gradient(90deg, transparent, #ef4444)' }} />
-          <span className="text-xs tracking-[0.35em] font-mono uppercase" style={{ color: '#ef444499' }}>
-            Gioco di strategia geopolitica
-          </span>
+          <span className="text-xs tracking-[0.35em] font-mono uppercase" style={{ color: '#ef444499' }}>{t("Gioco di strategia geopolitica")}{' '}</span>
           <div className="h-px w-16" style={{ background: 'linear-gradient(90deg, #ef4444, transparent)' }} />
         </div>
 
@@ -189,7 +189,7 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
               textShadow: '0 0 60px rgba(239,68,68,0.5), 0 0 120px rgba(239,68,68,0.2)',
               letterSpacing: '0.12em',
             }}>
-            LINEA
+            {t('LINEA ROSSA').split(' ')[0]}
           </h1>
           <h1
             className="font-black tracking-[0.15em] leading-none"
@@ -200,17 +200,14 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
               textShadow: '0 0 60px rgba(239,68,68,0.8), 0 0 120px rgba(239,68,68,0.4)',
               letterSpacing: '0.12em',
             }}>
-            ROSSA
+            {t('LINEA ROSSA').split(' ').slice(1).join(' ')}
           </h1>
         </div>
 
         {/* Tagline */}
         <p className="text-center mb-12 max-w-lg font-mono"
-          style={{ color: '#64748b', fontSize: '0.9rem', lineHeight: 1.7 }}>
-          Il Medio Oriente è in fiamme. Cinque potenze si contendono il controllo
-          di una regione al limite del collasso nucleare.
-          <br />
-          <span style={{ color: '#94a3b8' }}>Chi disegnerà la storia?</span>
+          style={{ color: '#64748b', fontSize: '0.9rem', lineHeight: 1.7 }}>{t("Il Medio Oriente è in fiamme. Cinque potenze si contendono il controllo di una regione al limite del collasso nucleare.")}{' '}<br />
+          <span style={{ color: '#94a3b8' }}>{t("Chi disegnerà la storia?")}</span>
         </p>
 
         {/* ── BANDIERE FAZIONI ── */}
@@ -239,10 +236,10 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
               {/* Label */}
               <span className="text-xs font-mono font-bold tracking-widest uppercase"
                 style={{ color }}>
-                {label}
+                {t(label)}
               </span>
               {sub && (
-                <span className="text-xs font-mono" style={{ color: '#475569' }}>{sub}</span>
+                <span className="text-xs font-mono" style={{ color: '#475569' }}>{t(sub)}</span>
               )}
             </div>
           ))}
@@ -260,21 +257,19 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
             border: '1px solid #ef444488',
             letterSpacing: '0.25em',
           }}>
-          ▶ &nbsp;INIZIA LA PARTITA
+          ▶ &nbsp;{t('INIZIA LA PARTITA')}
         </button>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
-          {onRules&&<button onClick={onRules} className="px-6 py-3 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-200 font-bold focus-visible:outline-white">▶ Regole animate · impara in pochi minuti</button>}
-          {onTutorial&&<button onClick={onTutorial} className="px-6 py-3 rounded-xl border border-amber-600 text-amber-200 font-bold focus-visible:outline-white">Partita guidata · impara in 2 round</button>}
+          {onRules&&<button onClick={onRules} className="px-6 py-3 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-200 font-bold focus-visible:outline-white">{t("▶ Regole animate · impara in pochi minuti")}</button>}
+          {onTutorial&&<button onClick={onTutorial} className="px-6 py-3 rounded-xl border border-amber-600 text-amber-200 font-bold focus-visible:outline-white">{t("Partita guidata · impara in 2 round")}</button>}
         </div>
         <div className="flex flex-wrap justify-center gap-4 mt-4 text-sm text-slate-300">
-          <button onClick={()=>setShowAid(true)} className="underline">Aiuto giocatore</button>
-          <button onClick={()=>setShowMaterials(true)} className="underline">Carte e materiali</button>
-          <a href={RULEBOOK_URL} target="_blank" rel="noreferrer" className="underline">Regolamento PDF</a>
+          <button onClick={()=>setShowAid(true)} className="underline">{t("Aiuto giocatore")}</button>
+          <button onClick={()=>setShowMaterials(true)} className="underline">{t("Carte e materiali")}</button>
+          <a href={assetUrl(RULEBOOK_URL)} target="_blank" rel="noreferrer" className="underline">{t("Regolamento PDF")}</a>
         </div>
 
-        <p className="mt-4 text-xs font-mono" style={{ color: '#334155' }}>
-          Multiplayer online · fino a 5 fazioni
-        </p>
+        <p className="mt-4 text-xs font-mono" style={{ color: '#334155' }}>{t("Multiplayer online · fino a 5 fazioni")}{' '}</p>
 
         {/* ── CONTATORI LIVE ── */}
         <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-lg">
@@ -284,12 +279,12 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
             { label: 'Giocatori registrati',value: stats.giocatoriRegistrati, icon: '👤',  color: '#3b82f6' },
             { label: 'Online ora',          value: stats.giocatoriOnline,     icon: '🟢',  color: '#22c55e' },
           ].map(({ label, value, icon, color }) => (
-            <div key={label}
+            <div key={t(label)}
               className="flex flex-col items-center gap-1 p-3 rounded-xl"
               style={{ background: '#0a0e1a', border: `1px solid ${color}33` }}>
               <span className="text-lg">{icon}</span>
               <span className="text-xl font-black font-mono" style={{ color }}>{value}</span>
-              <span className="text-[10px] font-mono text-center leading-tight" style={{ color: '#475569' }}>{label}</span>
+              <span className="text-[10px] font-mono text-center leading-tight" style={{ color: '#475569' }}>{t(label)}</span>
             </div>
           ))}
         </div>
@@ -298,7 +293,7 @@ export default function CoverPage({ onPlay, onTutorial, onRules }: Props) {
       {/* ── Info versione ── */}
       <div className="w-full flex justify-between items-center px-6 py-3 relative z-10"
         style={{ borderTop: '1px solid #0f172a' }}>
-        <span className="text-xs font-mono" style={{ color: '#1e293b' }}>☢️ LINEA ROSSA</span>
+        <span className="text-xs font-mono" style={{ color: '#1e293b' }}>☢️ {t('LINEA ROSSA')}</span>
         <span className="text-xs font-mono" style={{ color: '#1e293b' }}>v1.0 · 2026</span>
       </div>
       {showAid&&<PlayerAid onClose={()=>setShowAid(false)}/>}

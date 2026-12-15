@@ -1,7 +1,9 @@
+import { t, useLanguage } from '@/i18n';
 import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
 
 const NotFound = () => {
+  useLanguage();
   const location = useLocation();
 
   useEffect(() => {
@@ -15,10 +17,8 @@ const NotFound = () => {
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
       <div className="text-center">
         <h1 className="text-4xl font-bold mb-4">404</h1>
-        <p className="text-xl text-gray-600 mb-4">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 hover:text-blue-700 underline">
-          Return to Home
-        </a>
+        <p className="text-xl text-gray-600 mb-4">{t("Ops! Pagina non trovata")}</p>
+        <a href="/" className="text-blue-500 hover:text-blue-700 underline">{t("Torna alla home")}{' '}</a>
       </div>
     </div>
   );

@@ -1,3 +1,5 @@
+import { translateGameText } from './GameSummary';
+import { t as tr, useLanguage, assetUrl } from '@/i18n';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { eventFrontArt, botFrontArt, EVENT_BACK } from './art';
 import { FACTION_CARDS } from './catalog';
@@ -70,6 +72,7 @@ export function useCardMotion(saved: SavedTabletop | null, gameId?: string) {
 export function CardMotion({ cue, reduced, speed = 'slow', paused = false, onPause, onDismiss }: {
   cue?: CardCue; reduced: boolean; speed?: MotionSpeed; paused?: boolean; onPause?: () => void; onDismiss: () => void;
 }) {
+  useLanguage();
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const definition = FACTION_CARDS.find(c => c.id === cue?.cardId);
   const src = cue?.kind === 'event' ? eventFrontArt(cue.cardId!)
@@ -77,34 +80,34 @@ export function CardMotion({ cue, reduced, speed = 'slow', paused = false, onPau
     : null;
   // An always-mounted live region announces updates, without focus theft.
   return <div className="card-motion-layer" aria-live="polite" aria-atomic="true" data-reduced-motion={reduced} data-paused={paused}>
-    {cue && <section key={cue.key} className={`card-motion-notice card-motion-${cue.kind}${definition?.special && cue.destination.startsWith('Retirata') ? ' card-motion-special' : ''}`} aria-label="Carta confermata"
+    {cue && <section key={cue.key} className={`card-motion-notice card-motion-${cue.kind}${definition?.special && cue.destination.startsWith('Retirata') ? ' card-motion-special' : ''}`} aria-label={tr("Carta confermata")}
       style={{ '--card-motion-duration': `${cueDuration(cue, reduced, speed)}ms` } as CSSProperties}>
       <div className="card-motion-caption">
-        <span>{cue.kind === 'event' ? 'Evento rivelato' : cue.actor ? `${cue.actor} · carta giocata` : 'Tracciati aggiornati'}</span>
-        <span className="card-motion-controls">{onPause && <button type="button" onClick={onPause} aria-pressed={paused} aria-label={paused ? 'Riprendi animazione' : 'Ferma animazione per leggere'}>{paused ? 'Riprendi' : 'Pausa'}</button>}
-          <button type="button" onClick={onDismiss} aria-label="Salta questa animazione">Salta ×</button></span>
+        <span>{(cue.kind === 'event' ? tr("Evento rivelato") : (cue.actor ? tr("{v0} · carta giocata").replace("{v0}", () => String(tr(cue.actor))) : tr("Tracciati aggiornati")))}</span>
+        <span className="card-motion-controls">{onPause && <button type="button" onClick={onPause} aria-pressed={paused} aria-label={(paused ? tr("Riprendi animazione") : tr("Ferma animazione per leggere"))}>{(paused ? tr("Riprendi") : tr("Pausa"))}</button>}
+          <button type="button" onClick={onDismiss} aria-label={tr("Salta questa animazione")}>{tr("Salta ×")}</button></span>
       </div>
       {cue.kind !== 'effects' && <div className="card-motion-perspective">
         <div className="card-motion-flip">
-          {cue.kind === 'event' && <div className="card-motion-back" aria-hidden="true"><img src={EVENT_BACK} alt=""/></div>}
+          {cue.kind === 'event' && <div className="card-motion-back" aria-hidden="true"><img src={assetUrl(EVENT_BACK)} alt={""}/></div>}
           <div className="card-motion-face">
             {definition ? <FactionCardFace card={definition} compact/> : src && failedImage !== src
-              ? <img src={src} alt={cue.title} onError={() => setFailedImage(src)}/>
-              : <div className="card-motion-text-card"><small>{cue.cardId} · {definition?.origin ?? cue.actor}</small>
-                <h2>{cue.title}</h2>{definition && <strong>{definition.cost} OP</strong>}
-                <p>{cue.detail}</p></div>}
+              ? <img src={src} alt={translateGameText(cue.title)} onError={() => setFailedImage(src)}/>
+              : <div className="card-motion-text-card"><small>{tr(cue.cardId)} · {(tr(definition?.origin ?? tr(cue.actor)))}</small>
+                <h2>{translateGameText(cue.title)}</h2>{definition && <strong>{definition.cost}{tr(" OP")}</strong>}
+                <p>{translateGameText(cue.detail)}</p></div>}
           </div>
         </div>
       </div>}
       <div className="card-motion-description" tabIndex={cue.changes.length > 5 ? 0 : undefined}>
-        <strong>{cue.title}</strong><p>{cue.detail}</p>
-        {cue.changes.length > 0 && <ul aria-label="Variazioni confermate">{cue.changes.map((change, index) =>
+        <strong>{translateGameText(cue.title)}</strong><p>{translateGameText(cue.detail)}</p>
+        {cue.changes.length > 0 && <ul aria-label={tr("Variazioni confermate")}>{cue.changes.map((change, index) =>
           <li key={`${cue.key}-${index}`} style={{animationDelay: `${400 + index * 120}ms`}}
             className={change.after > change.before ? 'card-motion-up' : 'card-motion-down'}>
-            <span>{change.target}</span><b>{change.after - change.before > 0 ? '+' : ''}{change.after - change.before}</b>
+            <span>{translateGameText(change.target)}</span><b>{(change.after - change.before > 0 ? "+" : "")}{change.after - change.before}</b>
             <small>{change.before} → {change.after}</small>
           </li>)}</ul>}
-        {cue.destination && <small className="card-motion-destination">→ {cue.destination}</small>}
+        {cue.destination && <small className="card-motion-destination">→ {translateGameText(cue.destination)}</small>}
       </div>
     </section>}
   </div>;

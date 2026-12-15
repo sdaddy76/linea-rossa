@@ -1,3 +1,6 @@
+import { UnitArtwork } from '../Boards';
+import { translateGameText } from '../GameSummary';
+import { t as tr, useLanguage, displayName, assetUrl } from '@/i18n';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Play, Check, ChevronDown, CircleHelp, Flag, RotateCcw, Shield, SkipForward, Sparkles, Swords, Trophy } from 'lucide-react';
 import { TabletopBoard, FactionBoard, COLORS } from '../Boards';
@@ -41,9 +44,10 @@ function load() {
   catch { return freshSession(); }
 }
 function Dice({ value, label }: { value: number; label: string }) {
-  return <div className="guide-die-wrap"><div className={`guide-die guide-die-${value}`} aria-label={`${label}: dado ${value}`}>
+  const { language } = useLanguage();
+  return <div className="guide-die-wrap"><div className={`guide-die guide-die-${value}`} aria-label={tr("{v0}: dado {v1}").replace("{v0}", () => String(tr(label))).replace("{v1}", () => String(value))}>
     {Array.from({ length: 9 }, (_, i) => <i key={i} className={([0, 2, 3, 5, 6, 8].includes(i) && value === 6) || ([0, 8].includes(i) && value === 2) ? 'is-pip' : ''} />)}
-  </div><span>{label} · {value}</span></div>;
+  </div><span>{tr(label)} · {value}</span></div>;
 }
 const KEY_RULES = [
   ['Correlazioni', 'Un aumento può spostare un tracciato di un’altra fazione: leggi entrambe le conseguenze.'],
@@ -56,6 +60,7 @@ const KEY_RULES = [
 ];
 
 export default function GuidedGame({ onExit, onPlay }: { onExit: () => void; onPlay: () => void }) {
+  const { language } = useLanguage();
   const [session, setSession] = useState<Session>(load);
   const [expandedFaction, setExpandedFaction] = useState<Faction | null>(null);
   const [selectedTerritory, setSelectedTerritory] = useState('iraq');
@@ -81,8 +86,9 @@ export default function GuidedGame({ onExit, onPlay }: { onExit: () => void; onP
   const t = useMemo(() => replaySession(session), [session]);
   const previous = useMemo(() => replaySession({ ...session, cursor: Math.max(0, session.cursor - 1) }), [session]);
   const s = t.game, l = currentLesson(t), card = cardFor(t), choices = choicesFor(t), recommended = recommendedChoice(t);
+  const pending = s.pending;
   const deploy = deploymentPreview(t);
-  const active = s.pending?.kind === 'veto' ? s.pending.actor : l.actor;
+  const active = pending?.kind === 'veto' ? pending.actor : l.actor;
   const shownFaction = expandedFaction ?? active ?? 'Iran';
   const summary = l.id === 'summary';
   const event = l.event ? EVENTS.find(e => e.id === l.event) : null;
@@ -158,125 +164,125 @@ export default function GuidedGame({ onExit, onPlay }: { onExit: () => void; onP
   return <main className={`guided-game ${l.id === 'intro' ? 'guide-intro' : ''}`} style={duration} data-reduced-motion={reduced}>
     <div className="guide-shell">
       <header className="guide-header">
-        <button className="guide-backlink" onClick={onExit}><ArrowLeft size={16} /> Torna a Linea Rossa</button>
-        <span className="guide-intro-buttons"><button className="guide-components-button" onClick={() => setShowIntro('components')}><BookOpen size={16} /> I componenti del gioco</button>
-          <details className="guide-anim-menu"><summary className="guide-components-button"><Play size={16} /> Animazioni delle regole</summary>
-            <div>{ANIMATIONS.map(([id, label]) => <button key={id} onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open'); setShowIntro(id); }}>{label}</button>)}</div></details></span>
-        <span className="guide-offline"><span /> Simulazione locale · nessuna partita online modificata</span>
+        <button className="guide-backlink" onClick={onExit}><ArrowLeft size={16} /> {tr(" Torna a Linea Rossa")}</button>
+        <span className="guide-intro-buttons"><button className="guide-components-button" onClick={() => setShowIntro('components')}><BookOpen size={16} /> {tr(" I componenti del gioco")}</button>
+          <details className="guide-anim-menu"><summary className="guide-components-button"><Play size={16} /> {tr(" Animazioni delle regole")}</summary>
+            <div>{ANIMATIONS.map(([id, label]) => <button key={id} onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open'); setShowIntro(id); }}>{tr(label)}</button>)}</div></details></span>
+        <span className="guide-offline"><span /> {tr(" Simulazione locale · nessuna partita online modificata")}</span>
       </header>
       <div className="guide-title-row">
-        <div><p className="guide-eyebrow"><Flag size={14} /> Impara giocando</p><h1>Partita <span>guidata</span></h1><p className="guide-subtitle">Un copione guidato per capire le fasi e le scelte della crisi.</p></div>
-        <div className="guide-round-pill"><span>SEGNA-TURNI</span><strong>{s.turnMarker ?? 0}<small> / {MODE_THRESHOLDS[s.mode ?? 'media']}</small></strong><p>Demo breve · due round</p></div>
+        <div><p className="guide-eyebrow"><Flag size={14} /> {tr(" Impara giocando")}</p><h1>{tr("Partita ")}<span>{tr("guidata")}</span></h1><p className="guide-subtitle">{tr("Un copione guidato per capire le fasi e le scelte della crisi.")}</p></div>
+        <div className="guide-round-pill"><span>{tr("SEGNA-TURNI")}</span><strong>{s.turnMarker ?? 0}<small> / {MODE_THRESHOLDS[s.mode ?? 'media']}</small></strong><p>{tr("Demo breve · due round")}</p></div>
       </div>
-      <nav className="guide-progress" aria-label="Avanzamento della partita guidata">
-        <div><span>Passo {l.number} di 15</span><strong>{summary ? 'Tutorial completato' : l.number < 8 ? 'Round 1 · costruire gli equilibri' : 'Round 2 · mettere alla prova le alleanze'}</strong><span>{Math.round(t.step / (LESSONS.length - 1) * 100)}%</span></div>
-        <progress max={LESSONS.length - 1} value={t.step} aria-label={`Passo ${l.number} di 15`} />
+      <nav className="guide-progress" aria-label={tr("Avanzamento della partita guidata")}>
+        <div><span>{tr("Passo ")}{l.number}{tr(" di 15")}</span><strong>{(summary ? tr("Tutorial completato") : (l.number < 8 ? tr("Round 1 · costruire gli equilibri") : tr("Round 2 · mettere alla prova le alleanze")))}</strong><span>{Math.round(t.step / (LESSONS.length - 1) * 100)}%</span></div>
+        <progress max={LESSONS.length - 1} value={t.step} aria-label={tr("Passo {v0} di 15").replace("{v0}", () => String(l.number))} />
       </nav>
-      {session.cursor > 0 && !summary && <p className="guide-save-note">{saveUnavailable ? 'Il browser non consente il salvataggio. Puoi continuare, ma chiudendo perderai il progresso.' : 'Progresso salvato in questo browser. Puoi uscire e riprendere da qui.'}</p>}
+      {session.cursor > 0 && !summary && <p className="guide-save-note">{(saveUnavailable ? tr("Il browser non consente il salvataggio. Puoi continuare, ma chiudendo perderai il progresso.") : tr("Progresso salvato in questo browser. Puoi uscire e riprendere da qui."))}</p>}
       <div className="guide-layout">
         <div className="guide-table-area">
-          <section className="guide-globals" aria-label="Tracciati globali">
-            {GLOBALS.map(track => <div key={track} tabIndex={0} title={GLOBAL_HELP[track]} className={`guide-global ${track === 'Crisi Bellica' ? 'is-crisis' : ''}`}>
-              <span>{track}</span><strong key={`${track}-${s.globals[track]}`}>{track === 'Opinione' && s.globals[track] > 0 ? '+' : ''}{s.globals[track]}<small> / {track === 'Nucleare' ? '15' : track === 'Opinione' ? '±10' : '10'}</small></strong>
-              <span className="guide-tooltip" role="tooltip">{GLOBAL_HELP[track]}</span>
+          <section className="guide-globals" aria-label={tr("Tracciati globali")}>
+            {GLOBALS.map(track => <div key={track} tabIndex={0} title={tr(GLOBAL_HELP[track])} className={`guide-global ${track === 'Crisi Bellica' ? 'is-crisis' : ''}`}>
+              <span>{tr(track)}</span><strong key={`${track}-${s.globals[track]}`}>{(track === 'Opinione' && s.globals[track] > 0 ? "+" : "")}{s.globals[track]}<small> / {(track === 'Nucleare' ? "15" : (track === 'Opinione' ? "±10" : "10"))}</small></strong>
+              <span className="guide-tooltip" role="tooltip">{tr(GLOBAL_HELP[track])}</span>
             </div>)}
           </section>
-          <section className="guide-board" aria-label="Tabellone della partita guidata">
-            <div className="guide-section-label"><span><span className="guide-live-dot" /> Teatro della crisi</span><span>{s.units.length} unità schierate</span></div>
+          <section className="guide-board" aria-label={tr("Tabellone della partita guidata")}>
+            <div className="guide-section-label"><span><span className="guide-live-dot" /> {tr(" Teatro della crisi")}</span><span>{s.units.length}{tr(" unità schierate")}</span></div>
             <TabletopBoard globals={s.globals} round={s.round} elapsed={s.actualRound} units={boardUnits} influence={s.influence} gameState={s} pv={points} selected={selectedTerritory} onSelect={setSelectedTerritory} />
           </section>
-          <section className="guide-iraq" aria-label="Unità in Iraq">
-            <div><p className="guide-eyebrow">Focus territorio</p><h2>Iraq <span>{s.units.filter(u => u.territory === 'iraq').length} unità</span></h2><p>Iran e Russia: Amico · Coalizione: Neutrale</p></div>
+          <section className="guide-iraq" aria-label={tr("Unità in Iraq")}>
+            <div><p className="guide-eyebrow">{tr("Focus territorio")}</p><h2>{tr("Iraq ")}<span>{s.units.filter(u => u.territory === 'iraq').length}{tr(" unità")}</span></h2><p>{tr("Iran e Russia: Amico · Coalizione: Neutrale")}</p></div>
             <div className="guide-units">
               {s.units.filter(u => u.territory === 'iraq').map(u => {
                 const def = UNITS.find(d => d.id === u.type)!;
-                return <div className="guide-unit-entry" key={u.id}><button style={{ '--faction': FACTION_COLOR[u.faction] } as CSSProperties} onClick={() => setZoom({ src: unitFrontArt(u.type), name: `${u.faction} · ${def.name}` })} aria-label={`Ingrandisci ${def.name}, ${u.rotated ? 'ruotata, rientra alla prossima fine round' : 'nuova'}`} className="guide-unit">
-                  <img src={unitFrontArt(u.type)} alt={`${u.faction}: ${def.name}`} style={{ transform: u.rotated ? 'rotate(90deg)' : 'none' }} />
-                </button><span>{def.name}</span><small>{u.rotated ? 'Ruotata · ultimo round' : 'Nuova · due round'}</small></div>;
+                return <div className="guide-unit-entry" key={u.id}><button style={{ '--faction': FACTION_COLOR[u.faction] } as CSSProperties} onClick={() => setZoom({ src: unitFrontArt(u.type), name: `${u.faction} · ${def.name}` })} aria-label={tr("Ingrandisci {v0}, {v1}").replace("{v0}", () => String(displayName(def))).replace("{v1}", () => String((u.rotated ? tr("ruotata, rientra alla prossima fine round") : tr("nuova"))))} className="guide-unit">
+                  <UnitArtwork id={u.type} alt={tr("{v0}: {v1}").replace("{v0}", () => String(tr(u.faction))).replace("{v1}", () => String(displayName(def)))} style={{ transform: u.rotated ? 'rotate(90deg)' : 'none' }} />
+                </button><span>{displayName(def)}</span><small>{(u.rotated ? tr("Ruotata · ultimo round") : tr("Nuova · due round"))}</small></div>;
               })}
-              {!s.units.length && <p className="guide-empty"><Shield size={24} /> Nessuna unità sul territorio{summary ? ' · tutte in riserva' : ''}</p>}
+              {!s.units.length && <p className="guide-empty"><Shield size={24} /> {tr(" Nessuna unità sul territorio")}{(summary ? tr(" · tutte in riserva") : "")}</p>}
             </div>
           </section>
-          <section className="guide-factions" aria-label="Le cinque plance fazione">
+          <section className="guide-factions" aria-label={tr("Le cinque plance fazione")}>
             {FACTIONS.map(f => <article key={f} style={{ '--faction': FACTION_COLOR[f], '--faction-light': COLORS[f] } as CSSProperties} className={`guide-faction ${active === f ? 'is-active' : ''}`}>
-              <button className="guide-faction-heading" onClick={() => setExpandedFaction(expandedFaction === f ? null : f)} aria-expanded={shownFaction === f} aria-label={`Mostra plancia originale ${f}`}>
-                <span>{f}{active === f && <small>Attiva</small>}</span><strong>{points[f]} <small>PV</small></strong>
+              <button className="guide-faction-heading" onClick={() => setExpandedFaction(expandedFaction === f ? null : f)} aria-expanded={shownFaction === f} aria-label={tr("Mostra plancia originale {v0}").replace("{v0}", () => String(tr(f)))}>
+                <span>{tr(f)}{active === f && <small>{tr("Attiva")}</small>}</span><strong>{points[f]} <small>{tr("PV")}</small></strong>
               </button>
-              {points[f] !== previous.game.players[f].points && <span className="guide-pv-fly" key={`pv-${session.cursor}`}>{points[f] - previous.game.players[f].points > 0 ? '+' : ''}{points[f] - previous.game.players[f].points} PV</span>}
+              {points[f] !== previous.game.players[f].points && <span className="guide-pv-fly" key={`pv-${session.cursor}`}>{(points[f] - previous.game.players[f].points > 0 ? "+" : "")}{points[f] - previous.game.players[f].points}{tr(" PV")}</span>}
               {TRACKS.map(track => {
                 const value = s.players[f].tracks[track], before = previous.game.players[f].tracks[track], z = zone(value), entering = z !== zone(before);
-                return <div key={track} title={`${TRACK_HELP[track]} Zone: Crisi 1–3; Stabile 4–7; Forte 8–10.`} tabIndex={0} className={`guide-track zone-${z} ${entering ? 'zone-entering' : ''}`}>
-                  <div><span>{track === 'Economia' ? 'Economia · PO' : track}</span><strong>{value}</strong></div>
+                return <div key={track} title={tr("{v0} Zone: Crisi 1–3; Stabile 4–7; Forte 8–10.").replace("{v0}", () => String(tr(TRACK_HELP[track])))} tabIndex={0} className={`guide-track zone-${z} ${entering ? 'zone-entering' : ''}`}>
+                  <div><span>{(track === 'Economia' ? tr("Economia · PO") : tr(track))}</span><strong>{value}</strong></div>
                   <div className="guide-track-bar">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < 3 ? 'is-low' : i > 6 ? 'is-high' : ''} />)}<b style={{ left: `${(value - 1) / 9 * 100}%`, transitionTimingFunction: `steps(${Math.max(1, Math.abs(value - before))}, end)` }} /></div>
-                  <span className="guide-tooltip" role="tooltip">{ZONE_LABEL[z]} · {TRACK_HELP[track]}</span>
+                  <span className="guide-tooltip" role="tooltip">{tr(ZONE_LABEL[z])} · {tr(TRACK_HELP[track])}</span>
                 </div>;
               })}
-              <p>{s.players[f].hand.length} carte in mano{f === 'Cina' && s.advancers.includes(f) ? ' · Avanza' : ''}</p>
+              <p>{s.players[f].hand.length}{tr(" carte in mano")}{(f === 'Cina' && s.advancers.includes(f) ? tr(" · Avanza") : "")}</p>
             </article>)}
           </section>
           <details className="guide-original-board" open={!!active || !!expandedFaction} key={shownFaction}>
-            <summary>Plancia originale · {shownFaction}<ChevronDown size={16} /></summary>
+            <summary>{tr("Plancia originale · ")}{tr(shownFaction)}<ChevronDown size={16} /></summary>
             <FactionBoard faction={shownFaction} tracks={s.players[shownFaction].tracks} pv={points[shownFaction]} />
           </details>
           {summary && <section className="guide-summary">
-            <h2><Trophy size={21} /> La tua classifica</h2>
-            <div className="guide-ranking">{ranking.map((f, i) => <div key={f}><span>{i + 1}</span><strong style={{ color: COLORS[f] }}>{f}</strong><b>{points[f]} PV</b></div>)}</div>
-            <div className="guide-final-table"><table><caption>Stato finale dei tracciati della tua partita</caption><thead><tr><th>Fazione</th>{TRACKS.map(track => <th key={track}>{track}</th>)}<th>PV</th></tr></thead><tbody>{FACTIONS.map(f => <tr key={f}><th scope="row">{f}</th>{TRACKS.map(track => <td key={track}>{s.players[f].tracks[track]}</td>)}<td>{points[f]}</td></tr>)}</tbody></table></div>
-            <div className="guide-key-rules">{KEY_RULES.map(([title, text]) => <article key={title}><Check size={17} /><h3>{title}</h3><p>{text}</p></article>)}</div>
+            <h2><Trophy size={21} /> {tr(" La tua classifica")}</h2>
+            <div className="guide-ranking">{ranking.map((f, i) => <div key={f}><span>{i + 1}</span><strong style={{ color: COLORS[f] }}>{tr(f)}</strong><b>{points[f]}{tr(" PV")}</b></div>)}</div>
+            <div className="guide-final-table"><table><caption>{tr("Stato finale dei tracciati della tua partita")}</caption><thead><tr><th>{tr("Fazione")}</th>{TRACKS.map(track => <th key={track}>{tr(track)}</th>)}<th>{tr("PV")}</th></tr></thead><tbody>{FACTIONS.map(f => <tr key={f}><th scope="row">{tr(f)}</th>{TRACKS.map(track => <td key={track}>{s.players[f].tracks[track]}</td>)}<td>{points[f]}</td></tr>)}</tbody></table></div>
+            <div className="guide-key-rules">{KEY_RULES.map(([title, text]) => <article key={title}><Check size={17} /><h3>{tr(title)}</h3><p>{tr(text)}</p></article>)}</div>
           </section>}
         </div>
-        <aside className="guide-instruction" aria-label="Istruzioni e scelte">
+        <aside className="guide-instruction" aria-label={tr("Istruzioni e scelte")}>
           <section className="guide-lesson" aria-labelledby="guide-lesson-title">
-            <div className="guide-lesson-kicker"><span>{s.pending?.kind === 'veto' ? 'Decisione di Veto' : `Passo ${l.number.toString().padStart(2, '0')}`}</span><span>{active ?? (summary ? 'Debriefing' : 'La crisi')}</span></div>
-            <h2 id="guide-lesson-title" ref={lessonHeading} tabIndex={-1}>{s.pending?.kind === 'veto' ? `${s.pending.actor}: proteggi la correlazione?` : l.title}</h2>
-            <p>{s.pending?.kind === 'veto' ? `${changeLabel(s.pending.change)}. La Diplomazia Forte permette di annullare solo questa correlazione pagando −1 Diplomazia.` : l.text}</p>
-            {l.id === 'intro' && <div className="guide-scenario-note"><BookOpen size={19} /><p><strong>Una simulazione didattica, regole aggiornate.</strong> Per brevità, in questa partita guidata ogni fazione si attiva <strong>una volta per round</strong> (nella partita vera due volte). Guarda il segna-turni: avanza solo quando gioca la fazione evidenziata sull’evento. Carte, eventi e dadi sono fissati per imparare; il copione copre due round, non una partita completa.</p></div>}
+            <div className="guide-lesson-kicker"><span>{(pending?.kind === 'veto' ? tr("Decisione di Veto") : tr("Passo {v0}").replace("{v0}", () => String(tr(l.number.toString().padStart(2, '0')))))}</span><span>{(tr(active ?? ((summary ? tr("Debriefing") : tr("La crisi")))))}</span></div>
+            <h2 id="guide-lesson-title" ref={lessonHeading} tabIndex={-1}>{(pending?.kind === 'veto' ? tr("{v0}: proteggi la correlazione?").replace("{v0}", () => String(tr(pending.actor))) : translateGameText(l.title))}</h2>
+            <p>{(pending?.kind === 'veto' ? tr("{v0}. La Diplomazia Forte permette di annullare solo questa correlazione pagando −1 Diplomazia.").replace("{v0}", () => String(translateGameText(changeLabel(pending.change)))) : translateGameText(l.text))}</p>
+            {l.id === 'intro' && <div className="guide-scenario-note"><BookOpen size={19} /><p><strong>{tr("Una simulazione didattica, regole aggiornate.")}</strong> {tr(" Per brevità, in questa partita guidata ogni fazione si attiva ")}<strong>{tr("una volta per round")}</strong> {tr(" (nella partita vera due volte). Guarda il segna-turni: avanza solo quando gioca la fazione evidenziata sull’evento. Carte, eventi e dadi sono fissati per imparare; il copione copre due round, non una partita completa.")}</p></div>}
             {(card || event) && <div className="guide-card-stage">
-              <div className="guide-card-title"><span>{event?.id ?? card?.id}</span><strong>{event?.name ?? card?.name}</strong>{card && <b>{card.cost} OP</b>}</div>
-              {art ? <button className="guide-card-art" onClick={() => setZoom({ src: art, name: event?.name ?? card!.name })} aria-label={`Ingrandisci ${event?.name ?? card?.name}`}><img key={art} src={art} alt={`Fronte originale: ${event?.name ?? card?.name}`} /><span>Tocca per ingrandire</span></button> :
+              <div className="guide-card-title"><span>{(tr(event?.id ?? tr(card?.id)))}</span><strong>{((event ? displayName(event!) : undefined) ?? (card ? displayName(card!) : undefined))}</strong>{card && <b>{card.cost}{tr(" OP")}</b>}</div>
+              {art ? <button className="guide-card-art" onClick={() => setZoom({ src: art, name: event?.name ?? card!.name })} aria-label={tr("Ingrandisci {v0}").replace("{v0}", () => String(((event ? displayName(event!) : undefined) ?? (card ? displayName(card!) : undefined))))}><img key={art} src={art} alt={tr("Fronte originale: {v0}").replace("{v0}", () => String(((event ? displayName(event!) : undefined) ?? (card ? displayName(card!) : undefined))))} /><span>{tr("Tocca per ingrandire")}</span></button> :
                 card && <FactionCardFace card={card}/>}
-              {card && l.id === 'intro' && <div className="guide-preview-options">{card.options.map((o, i) => <p key={i}><b>{'ABC'[i]}</b><span>{changeLabel(o.boost)}<small>▸ {changeLabel(o.correlation)}</small></span></p>)}</div>}
-              {originalCard && <p className="guide-original-caption">Le opzioni applicate sono quelle del catalogo aggiornato riportate nei pulsanti.</p>}
-              {card && (l.mandatory || ['development', 'correlation'].includes(l.id)) && <details className="guide-muted-options"><summary title="Non selezionabili in questo passo">Opzioni Evento · non selezionabili qui</summary>{card.options.map((o, i) => <p key={i}>{'ABC'[i]}) {changeLabel(o.boost)} ▸ {changeLabel(o.correlation)}{o.globals.map(g => ` · ${g.track} ${g.delta > 0 ? '+' : ''}${g.delta}`).join('')}</p>)}</details>}
-              {event && <div className="guide-event-effects">{guidedEventGlobals(event.id).map(g => <span key={g.track}>{g.track} <b>{g.delta > 0 ? '+' : ''}{g.delta}</b></span>)}{guidedEventChanges(event.id).map(c => <span key={`${c.faction}-${c.track}`}>{changeLabel(c)}</span>)}</div>}
+              {card && l.id === 'intro' && <div className="guide-preview-options">{card.options.map((o, i) => <p key={i}><b>{tr('ABC'[i])}</b><span>{translateGameText(changeLabel(o.boost))}<small>▸ {translateGameText(changeLabel(o.correlation))}</small></span></p>)}</div>}
+              {originalCard && <p className="guide-original-caption">{tr("Le opzioni applicate sono quelle del catalogo aggiornato riportate nei pulsanti.")}</p>}
+              {card && (l.mandatory || ['development', 'correlation'].includes(l.id)) && <details className="guide-muted-options"><summary title={tr("Non selezionabili in questo passo")}>{tr("Opzioni Evento · non selezionabili qui")}</summary>{card.options.map((o, i) => <p key={i}>{tr('ABC'[i])}) {translateGameText(changeLabel(o.boost))} ▸ {translateGameText(changeLabel(o.correlation))}{o.globals.map(g => tr(" · {v0} {v1}{v2}").replace("{v0}", () => String(tr(g.track))).replace("{v1}", () => String((g.delta > 0 ? "+" : ""))).replace("{v2}", () => String(g.delta))).join('')}</p>)}</details>}
+              {event && <div className="guide-event-effects">{guidedEventGlobals(event.id).map(g => <span key={g.track}>{tr(g.track)} <b>{(g.delta > 0 ? "+" : "")}{g.delta}</b></span>)}{guidedEventChanges(event.id).map(c => <span key={`${c.faction}-${c.track}`}>{translateGameText(changeLabel(c))}</span>)}</div>}
             </div>}
-            {deploy && <div className="guide-cost"><p>Calcolo dal motore · Iraq {deploy.alignment}</p><strong>{deploy.cost} <small>OP totali</small></strong><span>Base {deploy.unit.cost} + Crisi {deploy.crisisCost} + Economia {deploy.economyCost} + Allineamento {deploy.alignmentCost} = {deploy.cost}</span><span>Carta: {deploy.available} OP · residuo {deploy.available - deploy.cost}</span></div>}
-            {s.phase === 'ops' && s.ops && !['special', 'dice', 'outcome'].includes(l.id) && <div className="guide-op-budget"><strong>{s.ops.remaining} OP rimasti</strong><span>{s.ops.pressured.length ? `Già modificati: ${s.ops.pressured.join(', ')}` : 'Nessun globale ancora modificato'}</span></div>}
-            {l.mandatory && <p className="guide-mandatory"><Shield size={15} /> In questo tutorial questa mossa è obbligatoria per mostrarti il combattimento.</p>}
+            {deploy && <div className="guide-cost"><p>{tr("Calcolo dal motore · Iraq ")}{tr(deploy.alignment)}</p><strong>{deploy.cost} <small>{tr("OP totali")}</small></strong><span>{tr("Base ")}{deploy.unit.cost}{tr(" + Crisi ")}{deploy.crisisCost}{tr(" + Economia ")}{deploy.economyCost}{tr(" + Allineamento ")}{deploy.alignmentCost} = {deploy.cost}</span><span>{tr("Carta: ")}{deploy.available}{tr(" OP · residuo ")}{deploy.available - deploy.cost}</span></div>}
+            {s.phase === 'ops' && s.ops && !['special', 'dice', 'outcome'].includes(l.id) && <div className="guide-op-budget"><strong>{s.ops.remaining}{tr(" OP rimasti")}</strong><span>{(s.ops.pressured.length ? tr("Già modificati: {v0}").replace("{v0}", () => String(tr(s.ops.pressured.join(', ')))) : tr("Nessun globale ancora modificato"))}</span></div>}
+            {l.mandatory && <p className="guide-mandatory"><Shield size={15} /> {tr(" In questo tutorial questa mossa è obbligatoria per mostrarti il combattimento.")}</p>}
             {combatVisible && <div className="guide-combat-result">
-              <div className="guide-dice-row"><Dice value={s.combat!.dice![0]} label="Coalizione" /><Swords size={24} /><Dice value={s.combat!.dice![1]} label="Iran" /></div>
-              <div><span>Attacco Coalizione</span><strong>{s.combat!.attack}</strong></div><div><span>Difesa Iran</span><strong>{s.combat!.defense}</strong></div>
-              <p>Unità + modificatore Militare + dado. Sostegno russo: {t.selectedSupport === 'defender' ? 'Iran · +1 Difesa' : t.selectedSupport === 'attacker' ? 'Coalizione · +1 Attacco' : 'nessuno · la Difesa non riceve +1'}.</p>
-              <strong className="guide-winner">Vince {s.combat!.winner}</strong>
+              <div className="guide-dice-row"><Dice value={s.combat!.dice![0]} label={tr("Coalizione")} /><Swords size={24} /><Dice value={s.combat!.dice![1]} label={tr("Iran")} /></div>
+              <div><span>{tr("Attacco Coalizione")}</span><strong>{s.combat!.attack}</strong></div><div><span>{tr("Difesa Iran")}</span><strong>{s.combat!.defense}</strong></div>
+              <p>{tr("Unità + modificatore Militare + dado. Sostegno russo: ")}{(t.selectedSupport === 'defender' ? tr("Iran · +1 Difesa") : (t.selectedSupport === 'attacker' ? tr("Coalizione · +1 Attacco") : tr("nessuno · la Difesa non riceve +1")))}.</p>
+              <strong className="guide-winner">{tr("Vince ")}{tr(s.combat!.winner)}</strong>
             </div>}
-            <div className="guide-choices" role="group" aria-label="Scegli la mossa">
+            <div className="guide-choices" role="group" aria-label={tr("Scegli la mossa")}>
               {choices.map(c => <button key={c.id} className={`guide-choice ${c.recommended ? 'is-recommended' : ''}`} onClick={() => pick(c.id)} disabled={busy || !!c.unavailableReason}>
-                {c.recommended && <small><Sparkles size={12} /> Consigliata</small>}<span>{c.label}<ArrowRight size={16} /></span>{c.detail && <p>{c.detail}</p>}{c.unavailableReason && <p>{c.unavailableReason}</p>}
+                {c.recommended && <small><Sparkles size={12} /> {tr(" Consigliata")}</small>}<span>{translateGameText(c.label)}<ArrowRight size={16} /></span>{c.detail && <p>{translateGameText(c.detail)}</p>}{c.unavailableReason && <p>{translateGameText(c.unavailableReason)}</p>}
               </button>)}
             </div>
-            {summary && <div className="guide-summary-actions"><button className="guide-primary" onClick={onPlay}><Flag size={17} /> Inizia una partita vera</button><button onClick={restart}><RotateCcw size={16} /> Rigioca il tutorial</button></div>}
-            <div className="guide-why"><h3><CircleHelp size={18} /> Perché?</h3><p>{l.why}</p></div>
+            {summary && <div className="guide-summary-actions"><button className="guide-primary" onClick={onPlay}><Flag size={17} /> {tr(" Inizia una partita vera")}</button><button onClick={restart}><RotateCcw size={16} /> {tr(" Rigioca il tutorial")}</button></div>}
+            <div className="guide-why"><h3><CircleHelp size={18} /> {tr(" Perché?")}</h3><p>{translateGameText(l.why)}</p></div>
             <div className="guide-feedback" role="status" aria-live="polite" aria-atomic="true">
-              {t.feedback && <><Check size={15} /><div><strong>{t.feedback}</strong>{changed.length > 0 && <p>{changed.join(' · ')}</p>}</div></>}
+              {t.feedback && <><Check size={15} /><div><strong>{translateGameText(t.feedback)}</strong>{changed.length > 0 && <p>{changed.map(value => tr(value)).join(' · ')}</p>}</div></>}
             </div>
-            {correlation && <div className="guide-correlation" key={`correlation-${session.cursor}`} aria-label={`Correlazione: ${changeLabel(correlation)}`}><span>{priorCard!.options[Number(lastChoice.split(':')[1])].boost.faction}</span><svg viewBox="0 0 100 20" aria-hidden="true"><path d="M0 10H95M85 2L95 10L85 18" /></svg><span>{changeLabel(correlation)}</span></div>}
-            {error && <p className="guide-error" role="alert">{error}</p>}
+            {correlation && <div className="guide-correlation" key={`correlation-${session.cursor}`} aria-label={tr("Correlazione: {v0}").replace("{v0}", () => String(translateGameText(changeLabel(correlation))))}><span>{tr(priorCard!.options[Number(lastChoice.split(':')[1])].boost.faction)}</span><svg viewBox="0 0 100 20" aria-hidden="true"><path d="M0 10H95M85 2L95 10L85 18" /></svg><span>{translateGameText(changeLabel(correlation))}</span></div>}
+            {error && <p className="guide-error" role="alert">{translateGameText(error)}</p>}
           </section>
-          <div className="guide-rule-link"><a href={RULEBOOK_URL} target="_blank" rel="noreferrer"><BookOpen size={16} /> Apri regolamento <ArrowRight size={14} /></a><a href={RULEBOOK_URL} download={RULEBOOK_FILENAME}><BookOpen size={16} /> Scarica manuale</a><p>Crisi 1–3 · Stabile 4–7 · Forte 8–10</p></div>
-          <details className="guide-history"><summary>Registro della simulazione</summary><ol>{s.log.slice(-12).map((line, i) => <li key={`${i}-${line}`}>{line}</li>)}</ol></details>
+          <div className="guide-rule-link"><a href={assetUrl(RULEBOOK_URL)} target="_blank" rel="noreferrer"><BookOpen size={16} /> {tr(" Apri regolamento ")}<ArrowRight size={14} /></a><a href={assetUrl(RULEBOOK_URL)} download={language === 'en' ? 'LineaRossa_Rulebook_EN.pdf' : RULEBOOK_FILENAME}><BookOpen size={16} /> {tr(" Scarica manuale")}</a><p>{tr("Crisi 1–3 · Stabile 4–7 · Forte 8–10")}</p></div>
+          <details className="guide-history"><summary>{tr("Registro della simulazione")}</summary><ol>{s.log.slice(-12).map((line, i) => <li key={`${i}-${line}`}>{translateGameText(line)}</li>)}</ol></details>
         </aside>
       </div>
     </div>
-    <footer className="guide-controls" aria-label="Controlli del tutorial">
+    <footer className="guide-controls" aria-label={tr("Controlli del tutorial")}>
       <div className="guide-controls-inner">
-        <div className="guide-navigation"><button onClick={goBack} disabled={session.cursor === 0}><ArrowLeft size={16} /> Indietro</button><button className="guide-primary" onClick={() => recommended && pick(recommended.id)} disabled={!recommended || busy}>Avanti <ArrowRight size={16} /></button></div>
-        <div className="guide-settings"><button onClick={restart} title="Riparti dallo stato iniziale"><RotateCcw size={16} /><span>Ricomincia</span></button><label>Velocità <select aria-label="Velocità animazioni" value={session.speed} onChange={e => { release(); setSession({ ...session, speed: e.target.value as Speed }); }}><option value="lenta">Lenta</option><option value="normale">Normale</option><option value="veloce">Veloce</option></select></label><label className="guide-reduced"><input type="checkbox" checked={reduced} disabled={systemReduced} onChange={e => setReduceMotion(e.target.checked)} /> Riduci movimento</label><button className="guide-skip" onClick={onExit}><SkipForward size={16} /><span>Salta il tutorial</span></button></div>
+        <div className="guide-navigation"><button onClick={goBack} disabled={session.cursor === 0}><ArrowLeft size={16} /> {tr(" Indietro")}</button><button className="guide-primary" onClick={() => recommended && pick(recommended.id)} disabled={!recommended || busy}>{tr("Avanti ")}<ArrowRight size={16} /></button></div>
+        <div className="guide-settings"><button onClick={restart} title={tr("Riparti dallo stato iniziale")}><RotateCcw size={16} /><span>{tr("Ricomincia")}</span></button><label>{tr("Velocità ")}<select aria-label={tr("Velocità animazioni")} value={session.speed} onChange={e => { release(); setSession({ ...session, speed: e.target.value as Speed }); }}><option value="lenta">{tr("Lenta")}</option><option value="normale">{tr("Normale")}</option><option value="veloce">{tr("Veloce")}</option></select></label><label className="guide-reduced"><input type="checkbox" checked={reduced} disabled={systemReduced} onChange={e => setReduceMotion(e.target.checked)} /> {tr(" Riduci movimento")}</label><button className="guide-skip" onClick={onExit}><SkipForward size={16} /><span>{tr("Salta il tutorial")}</span></button></div>
       </div>
     </footer>
-    {zoom && <div className="guide-zoom" role="dialog" aria-modal="true" aria-label={zoom.name} onClick={() => setZoom(null)}><button ref={closeZoomButton} onClick={() => setZoom(null)}>Chiudi · {zoom.name}</button><img src={zoom.src} alt={zoom.name} onClick={e => e.stopPropagation()} /></div>}
-    {showIntro === 'components' && <ComponentsIntro onClose={closeIntro} onFinish={componentsDone} finalLabel="Avanti: un round di gioco" reduced={reduced} />}
+    {zoom && <div className="guide-zoom" role="dialog" aria-modal="true" aria-label={tr(zoom.name)} onClick={() => setZoom(null)}><button ref={closeZoomButton} onClick={() => setZoom(null)}>{tr("Chiudi · ")}{tr(zoom.name)}</button><img src={assetUrl(zoom.src.replace('/assets/tabletop-v3/en/', '/assets/tabletop-v3/'))} alt={tr(zoom.name)} onClick={e => e.stopPropagation()} /></div>}
+    {showIntro === 'components' && <ComponentsIntro onClose={closeIntro} onFinish={componentsDone} finalLabel={tr("Avanti: un round di gioco")} reduced={reduced} />}
     {showIntro === 'round' && <RoundIntro onClose={closeRound} reduced={reduced} />}
-    {showIntro === 'combat' && <CombatIntro onClose={closeAnimation} finalLabel="Torna alla partita guidata" reduced={reduced} />}
-    {showIntro && showIntro in RULE_INTROS && <RuleIntro key={showIntro} id={showIntro as RuleIntroId} onClose={closeAnimation} finalLabel="Torna alla partita guidata" reduced={reduced} />}
+    {showIntro === 'combat' && <CombatIntro onClose={closeAnimation} finalLabel={tr("Torna alla partita guidata")} reduced={reduced} />}
+    {showIntro && showIntro in RULE_INTROS && <RuleIntro key={showIntro} id={showIntro as RuleIntroId} onClose={closeAnimation} finalLabel={tr("Torna alla partita guidata")} reduced={reduced} />}
   </main>;
 }

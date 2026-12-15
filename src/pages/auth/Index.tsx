@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 // =============================================
 // LINEA ROSSA — Pagina Auth (Login / Registrazione)
 // Funzionalità: Login, Registrazione, Ricordami, Reset Password
@@ -15,6 +16,7 @@ interface AuthPageProps {
 }
 
 export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps = {}) {
+  useLanguage();
   const { pauseAuthListener, resumeAuthListener } = useOnlineGameStore();
   const [mode, setMode] = useState<'login' | 'register' | 'reset' | 'new-password'>('login');
   const [newPassword, setNewPassword] = useState('');
@@ -245,7 +247,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
         {/* Header */}
         <div className="text-center mb-8">
           <div className="text-5xl mb-3">☢️</div>
-          <h1 className="text-3xl font-bold text-[#00ff88] font-mono tracking-widest">LINEA ROSSA</h1>
+          <h1 className="text-3xl font-bold text-[#00ff88] font-mono tracking-widest">{t("LINEA ROSSA")}</h1>
           <p className="text-[#8899aa] text-sm mt-1 font-mono">CRISIS TRACKER — ONLINE MULTIPLAYER</p>
         </div>
 
@@ -264,7 +266,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
                       ? 'bg-[#00ff88] text-[#0a0e1a]'
                       : 'text-[#8899aa] hover:text-white'
                   }`}>
-                  {TAB_LABEL[m]}
+                  {t(TAB_LABEL[m])}
                 </button>
               ))}
             </div>
@@ -273,25 +275,23 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
           {/* Titolo per modalità reset */}
           {mode === 'reset' && (
             <div className="mb-6 text-center">
-              <p className="text-[#00ff88] font-mono font-bold text-sm tracking-widest">🔑 REIMPOSTA PASSWORD</p>
-              <p className="text-[#8899aa] text-xs font-mono mt-1">Inserisci la tua email per ricevere il link di reset</p>
+              <p className="text-[#00ff88] font-mono font-bold text-sm tracking-widest">{t("🔑 REIMPOSTA PASSWORD")}</p>
+              <p className="text-[#8899aa] text-xs font-mono mt-1">{t("Inserisci la tua email per ricevere il link di reset")}</p>
             </div>
           )}
 
           {/* Titolo per modalità nuova password */}
           {mode === 'new-password' && (
             <div className="mb-6 text-center">
-              <p className="text-[#00ff88] font-mono font-bold text-sm tracking-widest">🔒 NUOVA PASSWORD</p>
-              <p className="text-[#8899aa] text-xs font-mono mt-1">Scegli la tua nuova password di accesso</p>
+              <p className="text-[#00ff88] font-mono font-bold text-sm tracking-widest">{t("🔒 NUOVA PASSWORD")}</p>
+              <p className="text-[#8899aa] text-xs font-mono mt-1">{t("Scegli la tua nuova password di accesso")}</p>
             </div>
           )}
 
           {/* Banner configurazione Supabase mancante */}
           {typeof import.meta !== 'undefined' &&
             import.meta.env?.VITE_SUPABASE_URL?.includes('placeholder') && (
-            <div className="mb-4 bg-yellow-900/30 border border-yellow-500 rounded-lg p-3 text-yellow-300 text-xs font-mono">
-              ⚠️ Supabase non configurato. Imposta VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY su Vercel.
-            </div>
+            <div className="mb-4 bg-yellow-900/30 border border-yellow-500 rounded-lg p-3 text-yellow-300 text-xs font-mono">{t("⚠️ Supabase non configurato. Imposta VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY su Vercel.")}{' '}</div>
           )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -299,12 +299,12 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
             {/* Campo username (solo registrazione) */}
             {mode === 'register' && (
               <div>
-                <label className="block text-xs font-mono text-[#8899aa] mb-1">NOME UTENTE</label>
+                <label className="block text-xs font-mono text-[#8899aa] mb-1">{t("NOME UTENTE")}</label>
                 <input
                   type="text"
                   value={username}
                   onChange={e => setUsername(e.target.value)}
-                  placeholder="es. Comandante_77"
+                  placeholder={t("es. Comandante_77")}
                   autoComplete="username"
                   maxLength={20}
                   className="w-full bg-[#0a0e1a] border border-[#1e3a5f] rounded-lg px-4 py-2.5
@@ -316,12 +316,12 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
 
             {/* Campo email */}
             <div>
-              <label className="block text-xs font-mono text-[#8899aa] mb-1">EMAIL</label>
+              <label className="block text-xs font-mono text-[#8899aa] mb-1">{t("EMAIL")}</label>
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="email@esempio.com"
+                placeholder={t("email@esempio.com")}
                 autoComplete="email"
                 required
                 className="w-full bg-[#0a0e1a] border border-[#1e3a5f] rounded-lg px-4 py-2.5
@@ -333,7 +333,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
             {/* Campo password (solo login e registrazione) */}
             {(mode === 'login' || mode === 'register') && (
               <div>
-                <label className="block text-xs font-mono text-[#8899aa] mb-1">PASSWORD</label>
+                <label className="block text-xs font-mono text-[#8899aa] mb-1">{t("PASSWORD")}</label>
                 <input
                   type="password"
                   value={password}
@@ -353,12 +353,12 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
             {mode === 'new-password' && (
               <>
                 <div>
-                  <label className="block text-xs font-mono text-[#8899aa] mb-1">NUOVA PASSWORD</label>
+                  <label className="block text-xs font-mono text-[#8899aa] mb-1">{t("NUOVA PASSWORD")}</label>
                   <input
                     type="password"
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
-                    placeholder="min. 6 caratteri"
+                    placeholder={t("min. 6 caratteri")}
                     required
                     minLength={6}
                     autoComplete="new-password"
@@ -368,7 +368,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-mono text-[#8899aa] mb-1">CONFERMA PASSWORD</label>
+                  <label className="block text-xs font-mono text-[#8899aa] mb-1">{t("CONFERMA PASSWORD")}</label>
                   <input
                     type="password"
                     value={newPasswordConfirm}
@@ -403,47 +403,41 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
                       </svg>
                     )}
                   </div>
-                  <span className="text-xs font-mono text-[#8899aa] group-hover:text-white transition-colors select-none">
-                    Ricordami
-                  </span>
+                  <span className="text-xs font-mono text-[#8899aa] group-hover:text-white transition-colors select-none">{t("Ricordami")}{' '}</span>
                 </label>
 
                 {/* Link Reset Password */}
                 <button
                   type="button"
                   onClick={() => { setMode('reset'); setError(''); setMessage(''); }}
-                  className="text-xs font-mono text-[#4488cc] hover:text-[#00ff88] transition-colors underline underline-offset-2">
-                  Password dimenticata?
-                </button>
+                  className="text-xs font-mono text-[#4488cc] hover:text-[#00ff88] transition-colors underline underline-offset-2">{t("Password dimenticata?")}{' '}</button>
               </div>
             )}
 
             {(mode === 'login' || mode === 'register') && (
-              <p className="text-[10px] leading-relaxed font-mono text-[#667788]">
-                Per le statistiche di gioco registriamo l’orario e la durata approssimativa delle sessioni. Questi dati sono visibili solo all’amministratore.
-              </p>
+              <p className="text-[10px] leading-relaxed font-mono text-[#667788]">{t("Per le statistiche di gioco registriamo l’orario e la durata approssimativa delle sessioni. Questi dati sono visibili solo all’amministratore.")}{' '}</p>
             )}
 
             {/* Messaggi errore / successo */}
             {error && (
               <div className="bg-[#ff000015] border border-[#ff4444] rounded-lg p-3 text-[#ff6666] text-xs font-mono">
-                ⚠️ {error}
+                ⚠️ {t(error)}
               </div>
             )}
             {message && (
               <div className="bg-[#00ff8815] border border-[#00ff88] rounded-lg p-3 text-[#00ff88] text-xs font-mono">
-                {message}
+                {t(message)}
               </div>
             )}
 
             {/* Debug info */}
             {debugInfo && (
               <div className="text-xs font-mono text-[#4488cc] bg-[#0a1628] border border-[#1e3a5f] rounded p-2">
-                ℹ️ {debugInfo}
+                ℹ️ {t(debugInfo)}
               </div>
             )}
             <div className="text-xs font-mono text-[#2a4060] text-center">
-              URL: {import.meta.env.VITE_SUPABASE_URL?.slice(0,40) || '❌ NON CONFIGURATO'}
+              URL: {import.meta.env.VITE_SUPABASE_URL?.slice(0,40) || t("❌ NON CONFIGURATO")}
             </div>
 
             {/* Reinvia email conferma — visibile solo se errore email non confermata */}
@@ -455,7 +449,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
                 className="w-full py-2.5 border border-[#4488cc] hover:border-[#00ff88]
                   text-[#4488cc] hover:text-[#00ff88] font-mono text-xs rounded-lg
                   transition-all disabled:opacity-50">
-                {resendLoading ? '⏳ Invio...' : '📧 Reinvia email di conferma'}
+                {resendLoading ? t("⏳ Invio...") : t("📧 Reinvia email di conferma")}
               </button>
             )}
 
@@ -466,7 +460,7 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
               className="w-full py-3 bg-[#00ff88] hover:bg-[#00dd77] disabled:opacity-50
                 text-[#0a0e1a] font-bold font-mono rounded-lg transition-all
                 shadow-lg shadow-[#00ff8840] text-sm tracking-widest">
-              {loading ? '⏳ ...' : SUBMIT_LABEL[mode]}
+              {loading ? '⏳ ...' : t(SUBMIT_LABEL[mode])}
             </button>
 
             {/* Torna al login (da reset o new-password) */}
@@ -474,17 +468,13 @@ export default function AuthPage({ onPasswordSaved, isRecovery }: AuthPageProps 
               <button
                 type="button"
                 onClick={() => { setMode('login'); setError(''); setMessage(''); }}
-                className="w-full py-2 text-xs font-mono text-[#8899aa] hover:text-white transition-colors">
-                ← Torna al login
-              </button>
+                className="w-full py-2 text-xs font-mono text-[#8899aa] hover:text-white transition-colors">{t("← Torna al login")}{' '}</button>
             )}
 
           </form>
         </div>
 
-        <p className="text-center text-[#334455] text-xs font-mono mt-4">
-          Linea Rossa — Gioco di simulazione geopolitica
-        </p>
+        <p className="text-center text-[#334455] text-xs font-mono mt-4">{t("Linea Rossa — Gioco di simulazione geopolitica")}{' '}</p>
       </div>
     </div>
   );

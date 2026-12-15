@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 // =============================================
 // LINEA ROSSA — Lobby
 // Tavolo aperto (chiunque) vs riservato (codice)
@@ -52,6 +53,7 @@ const makeCode = () => {
 };
 
 export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTutorial, onRules, onTournaments }: LobbyPageProps) {
+  const { language } = useLanguage();
   const { high: highReadability, toggle: toggleReadability } = useReadability();
   // ── Stato form crea ──────────────────────────────────────────────────────
   const [isPublic, setIsPublic]     = useState(true);   // aperta vs riservata
@@ -96,8 +98,8 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
   const archiveGames = async (games: { id: string; code: string; name?: string | null }[]): Promise<boolean> => {
     if (!games.length) return false;
     const confirmed = window.confirm(games.length === 1
-      ? `Archiviare la partita "${games[0].name || games[0].code}"?\n\nSparirà dalla Sala partite e dalle liste dei giocatori. Solo l'amministratore potrà ripristinarla.`
-      : `Archiviare ${games.length} partite?\n\nSpariranno dalla Sala partite e dalle liste dei giocatori. Solo l'amministratore potrà ripristinarle.`);
+      ? t('Archiviare la partita "{0}"?\n\nSparirà dalla Sala partite e dalle liste dei giocatori. Solo l\'amministratore potrà ripristinarla.').replace('{0}', games[0].name || games[0].code)
+      : t('Archiviare {0} partite?\n\nSpariranno dalla Sala partite e dalle liste dei giocatori. Solo l\'amministratore potrà ripristinarle.').replace('{0}', String(games.length)));
     if (!confirmed) return false;
     const ids = games.map(g => g.id);
     setDeletingId(ids.length === 1 ? ids[0] : 'many');
@@ -111,11 +113,11 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
       setOpenGames(prev => prev.filter(g => !ids.includes(g.id)));
       setRecentGames(prev => prev.filter(g => !ids.includes(g.id)));
       void loadGames(); if (isAdmin) void refreshArchive();
-      if (done < ids.length) alert(done === 0 ? 'Nessuna partita archiviata: puoi archiviare solo i tavoli che hai creato tu.' : `Archiviate ${done} partite su ${ids.length}.`);
+      if (done < ids.length) alert(done === 0 ? t('Nessuna partita archiviata: puoi archiviare solo i tavoli che hai creato tu.') : t('Archiviate {0} partite su {1}.').replace('{0}', String(done)).replace('{1}', String(ids.length)));
       return done > 0;
     } catch (err) {
       console.error('[archiveGames]', err);
-      alert(err instanceof Error ? err.message : 'Errore durante l\'archiviazione. Riprova.');
+      alert(t(err instanceof Error ? err.message : 'Errore durante l\'archiviazione. Riprova.'));
       return false;
     } finally { setDeletingId(null); }
   };
@@ -131,7 +133,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
       return true;
     } catch (err) {
       console.error('[restoreGames]', err);
-      alert(err instanceof Error ? err.message : 'Errore durante il ripristino. Riprova.');
+      alert(t(err instanceof Error ? err.message : 'Errore durante il ripristino. Riprova.'));
       return false;
     } finally { setDeletingId(null); }
   };
@@ -390,7 +392,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
     const s = FACTION_STYLE[faction];
     return (
       <span
-        title={faction}
+        title={t(faction)}
         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold"
         style={{
           background:  highReadability ? RP.inset : takenByHuman ? s.bg : '#1a2233',
@@ -399,7 +401,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         }}
       >
         <span>{s.emoji}</span>
-        <span className="hidden sm:inline">{faction.slice(0,4)}</span>
+        <span className="hidden sm:inline">{t(faction).slice(0,4)}</span>
       </span>
     );
   };
@@ -427,24 +429,24 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
             isActive   ? 'bg-[#00ff8820] text-[#00ff88]' :
                          'bg-[#f59e0b20] text-[#f59e0b]'
           }`}>
-            {isFinished ? 'CHIUSA' : isActive ? 'IN GIOCO' : 'IN ATTESA'}
+            {isFinished ? t("CHIUSA") : isActive ? t("IN GIOCO") : t("IN ATTESA")}
           </span>
 
           {/* Badge visibilità */}
           <span className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono ${
             game.is_public ? 'text-[#22d3ee] bg-[#22d3ee15]' : 'text-[#a78bfa] bg-[#a78bfa15]'
           }`}>
-            {game.is_public ? '🌐 Aperta' : '🔒 Riservata'}
+            {game.is_public ? "🌐 Aperta" : "🔒 Riservata"}
           </span>
 
           <div className="lobby-history-title min-w-0">
             {/* Codice */}
             <p className="font-mono font-bold text-[#00ff88] text-sm tracking-wider leading-none">
               {game.code}
-              {isMine && <span className="ml-1.5 text-[9px] text-[#445566]">tua</span>}
+              {isMine && <span className="ml-1.5 text-[9px] text-[#445566]">{t("tua")}</span>}
             </p>
-            <p className="text-xs text-slate-400 mt-1">Aperta il <time dateTime={game.created_at}>{openedAt(game.created_at)}</time></p>
-            <p className="text-xs text-slate-300 mt-1 break-words">{humanPlayers.map(p => p.profile?.username || 'Giocatore').join(', ') || 'Nessun giocatore iscritto'}</p>
+            <p className="text-xs text-slate-400 mt-1">{t("Aperta il")}{' '}<time dateTime={game.created_at}>{openedAt(game.created_at, language)}</time></p>
+            <p className="text-xs text-slate-300 mt-1 break-words">{humanPlayers.map(p => p.profile?.username || t('Giocatore')).join(', ') || t("Nessun giocatore iscritto")}</p>
 
             {/* Fazioni */}
             <div className="flex gap-1 mt-1.5 flex-wrap">
@@ -461,11 +463,11 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
           {(isActive || isFinished) && (
             <span className="text-[#556677] text-xs font-mono whitespace-nowrap">
               {game.game_length && ['breve','media','lunga'].includes(game.game_length)
-                ? `Edizione da tavolo · ${game.game_length} · segna-turni ${game.current_turn}/${game.track_limit ?? game.max_turns}`
-                : `Legacy · turno ${game.current_turn}/${game.max_turns}`}
+                ? t('Edizione da tavolo · {0} · segna-turni {1}/{2}').replace('{0}', t(game.game_length)).replace('{1}', String(game.current_turn)).replace('{2}', String(game.track_limit ?? game.max_turns))
+                : t('Legacy · turno {0}/{1}').replace('{0}', String(game.current_turn)).replace('{1}', String(game.max_turns))}
               {game.winner_faction && (
                 <span className="ml-1.5 text-[#00ff88]">
-                  · 🏆 {game.winner_faction}
+                  · 🏆 {t(game.winner_faction)}
                 </span>
               )}
             </span>
@@ -483,9 +485,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
             <button
               onClick={() => onJoinGame(game.id)}
               className="px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all
-                border border-[#334455] text-[#8899aa] hover:border-[#556677] hover:text-white">
-              👁 Spettatore
-            </button>
+                border border-[#334455] text-[#8899aa] hover:border-[#556677] hover:text-white">{t("👁 Spettatore")}{' '}</button>
           ) : isActive ? (
             <>
               {/* Già dentro → Rientra */}
@@ -493,18 +493,14 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                 <button
                   onClick={() => joinOpen(game)}
                   className="px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all
-                    border border-[#00ff8840] text-[#00ff88] hover:bg-[#00ff8812]">
-                  ↩ Rientra
-                </button>
+                    border border-[#00ff8840] text-[#00ff88] hover:bg-[#00ff8812]">{t("↩ Rientra")}{' '}</button>
               )}
               {/* Non dentro + partita piena → solo spettatore */}
               {!alreadyIn && (
                 <button
                   onClick={() => onJoinGame(game.id)}
                   className="px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all
-                    border border-[#334455] text-[#8899aa] hover:border-[#556677] hover:text-white">
-                  👁 Guarda
-                </button>
+                    border border-[#334455] text-[#8899aa] hover:border-[#556677] hover:text-white">{t("👁 Guarda")}{' '}</button>
               )}
             </>
           ) : (
@@ -515,7 +511,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                 background: highReadability ? RP.primary : 'linear-gradient(135deg,#00ff88,#00cc66)',
                 color: highReadability ? RP.onPrimary : '#0a0e1a',
               }}>
-              {isMine ? '↩ Rientra' : '+ Unisciti'}
+              {isMine ? t("↩ Rientra") : t("+ Unisciti")}
             </button>
           )}
 
@@ -523,7 +519,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
           {isHiddenView ? (
             <button
               onClick={(e) => { e.stopPropagation(); unhideGame(game.id); }}
-              title="Ripristina partita nella lista"
+              title={t("Ripristina partita nella lista")}
               className="lobby-icon-button px-2 py-1.5 rounded-lg font-mono text-xs transition-all
                 border border-[#334455] text-[#445566] hover:border-[#00ff88] hover:text-[#00ff88]">
               ↩
@@ -531,7 +527,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
           ) : (
             <button
               onClick={(e) => { e.stopPropagation(); hideGame(game.id); }}
-              title="Nascondi questa partita dalla lista"
+              title={t("Nascondi questa partita dalla lista")}
               className="lobby-icon-button px-2 py-1.5 rounded-lg font-mono text-xs transition-all
                 border border-[#334455] text-[#445566] hover:border-[#ff4444] hover:text-[#ff4444]
                 opacity-0 group-hover/row:opacity-100">
@@ -544,7 +540,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
             <button
               onClick={(e) => { e.stopPropagation(); deleteGame(game); }}
               disabled={deletingId === game.id}
-              title="Archivia partita: sparisce dalle liste dei giocatori"
+              title={t("Archivia partita: sparisce dalle liste dei giocatori")}
               className="lobby-icon-button px-2 py-1.5 rounded-lg font-mono text-xs transition-all
                 border border-[#ff444430] text-[#ff444488]
                 hover:border-[#ff4444] hover:text-[#ff4444] hover:bg-[#ff444412]
@@ -567,27 +563,22 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         {/* ── Header ── */}
         <div className="lobby-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-black text-[#00ff88] font-mono tracking-widest">☢️ LINEA ROSSA</h1>
-            <p className="text-[#8899aa] text-xs font-mono mt-0.5">
-              Benvenuto, <span className="text-white font-bold">{profile.username}</span>
+            <h1 className="text-xl font-black text-[#00ff88] font-mono tracking-widest">☢️ {t('LINEA ROSSA')}</h1>
+            <p className="text-[#8899aa] text-xs font-mono mt-0.5">{t("Benvenuto,")}{' '}<span className="text-white font-bold">{profile.username}</span>
             </p>
           </div>
           <div className="lobby-header-actions flex items-center gap-2 flex-wrap sm:justify-end">
             {/* ── Pulsanti visibili a tutti ── */}
             <button onClick={() => setShowMaterials(true)}
-              className="px-3 py-1.5 border border-[#1e3a5f] text-slate-200 rounded-lg text-xs">
-              Materiali ufficiali v3
-            </button>
-            <button onClick={() => setShowAid(true)} className="px-3 py-1.5 border border-[#1e3a5f] text-slate-200 rounded-lg text-xs">Aiuto giocatore</button>
+              className="px-3 py-1.5 border border-[#1e3a5f] text-slate-200 rounded-lg text-xs">{t("Materiali ufficiali v3")}{' '}</button>
+            <button onClick={() => setShowAid(true)} className="px-3 py-1.5 border border-[#1e3a5f] text-slate-200 rounded-lg text-xs">{t("Aiuto giocatore")}</button>
             <PushToggle className="px-3 py-1.5 border border-amber-500 text-amber-200 rounded-lg text-xs" />
-            {onTournaments&&<button onClick={onTournaments} className="px-3 py-1.5 border border-cyan-500 bg-cyan-950 text-cyan-100 rounded-lg text-xs font-bold">🏆 Tornei</button>}
-            {onRules&&<button onClick={onRules} className="px-3 py-1.5 border border-emerald-500 bg-emerald-500/10 text-emerald-200 rounded-lg text-xs font-bold">▶ Regole animate</button>}
-            {onTutorial&&<button onClick={onTutorial} className="px-3 py-1.5 border border-amber-600 text-amber-200 rounded-lg text-xs">Partita guidata</button>}
+            {onTournaments&&<button onClick={onTournaments} className="px-3 py-1.5 border border-cyan-500 bg-cyan-950 text-cyan-100 rounded-lg text-xs font-bold">{t("🏆 Tornei")}</button>}
+            {onRules&&<button onClick={onRules} className="px-3 py-1.5 border border-emerald-500 bg-emerald-500/10 text-emerald-200 rounded-lg text-xs font-bold">{t("▶ Regole animate")}</button>}
+            {onTutorial&&<button onClick={onTutorial} className="px-3 py-1.5 border border-amber-600 text-amber-200 rounded-lg text-xs">{t("Partita guidata")}</button>}
             <button onClick={() => setShowStats(true)}
               className="px-3 py-1.5 border border-[#1e3a5f] hover:border-[#22c55e]
-                text-[#8899aa] hover:text-[#22c55e] rounded-lg font-mono text-xs transition-colors">
-              📊 Statistiche
-            </button>
+                text-[#8899aa] hover:text-[#22c55e] rounded-lg font-mono text-xs transition-colors">{t("📊 Statistiche")}{' '}</button>
 
             {/* ── Menu Impostazioni Admin (solo sdaddino@yahoo.it) ── */}
             {isAdmin && (
@@ -597,10 +588,8 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                   className="px-3 py-1.5 border border-[#f59e0b55] hover:border-[#f59e0b]
                     text-[#f59e0b99] hover:text-[#f59e0b] rounded-lg font-mono text-xs transition-colors
                     flex items-center gap-1"
-                  title="Impostazioni Admin"
-                >
-                  ⚙️ Impostazioni
-                </button>
+                  title={t("Impostazioni Admin")}
+                >{t("⚙️ Impostazioni")}{' '}</button>
                 {showAdminMenu && (
                   <>
                     {/* overlay trasparente per chiudere cliccando fuori */}
@@ -609,28 +598,26 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                       bg-[#0d1220] shadow-2xl overflow-hidden"
                       style={{ boxShadow: '0 0 30px #f59e0b22' }}>
                       <div className="px-3 py-2 border-b border-[#1e3a5f]">
-                        <p className="text-[9px] font-mono text-[#f59e0b] uppercase tracking-widest font-bold">
-                          🔐 Area Admin
-                        </p>
+                        <p className="text-[9px] font-mono text-[#f59e0b] uppercase tracking-widest font-bold">{t("🔐 Area Admin")}{' '}</p>
                         <p className="text-[8px] font-mono text-[#445566] mt-0.5">sdaddino@yahoo.it</p>
                       </div>
                       <div className="py-1">
                         {[
-                          { label: '🃏 Carte legacy',     action: () => { setShowLibrary(true);          setShowAdminMenu(false); }, color: '#00ff88' },
-                          { label: '🤖 BOT legacy',       action: () => { setShowBotLibrary(true);       setShowAdminMenu(false); }, color: '#c8a55a' },
-                          { label: '🎴 Eventi legacy',    action: () => { setShowEventLibrary(true);     setShowAdminMenu(false); }, color: '#f97316' },
-                          { label: '🚨 Obiettivi legacy', action: () => { setShowObjectiveLibrary(true); setShowAdminMenu(false); }, color: '#8b5cf6' },
-                          { label: '📈 Statistiche utenti', action: () => { onAdmin?.('player-stats'); setShowAdminMenu(false); }, color: '#34d399' },
-                          { label: '🗺️ Aree plancia',       action: () => { onAdmin?.('areas');            setShowAdminMenu(false); }, color: '#f59e0b' },
-                          { label: '⚙️ Database',           action: () => { onAdmin?.('database');         setShowAdminMenu(false); }, color: '#64748b' },
+                          { label: "🃏 Carte legacy",     action: () => { setShowLibrary(true);          setShowAdminMenu(false); }, color: '#00ff88' },
+                          { label: "🤖 BOT legacy",       action: () => { setShowBotLibrary(true);       setShowAdminMenu(false); }, color: '#c8a55a' },
+                          { label: "🎴 Eventi legacy",    action: () => { setShowEventLibrary(true);     setShowAdminMenu(false); }, color: '#f97316' },
+                          { label: "🚨 Obiettivi legacy", action: () => { setShowObjectiveLibrary(true); setShowAdminMenu(false); }, color: '#8b5cf6' },
+                          { label: "📈 Statistiche utenti", action: () => { onAdmin?.('player-stats'); setShowAdminMenu(false); }, color: '#34d399' },
+                          { label: "🗺️ Aree plancia",       action: () => { onAdmin?.('areas');            setShowAdminMenu(false); }, color: '#f59e0b' },
+                          { label: "⚙️ Database",           action: () => { onAdmin?.('database');         setShowAdminMenu(false); }, color: '#64748b' },
                         ].map(({ label, action, color }) => (
-                          <button key={label} onClick={action}
+                          <button key={t(label)} onClick={action}
                             className="w-full text-left px-4 py-2 font-mono text-xs hover:bg-[#ffffff08] transition-colors"
                             style={{ color: highReadability ? RP.text : '#8899aa' }}
                             onMouseEnter={e => (e.currentTarget.style.color = highReadability ? RP.primary : color)}
                             onMouseLeave={e => (e.currentTarget.style.color = highReadability ? RP.text : '#8899aa')}
                           >
-                            {label}
+                            {t(label)}
                           </button>
                         ))}
                       </div>
@@ -642,29 +629,27 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
 
             <button onClick={onLogout}
               className="px-3 py-1.5 border border-[#334455] text-[#8899aa] hover:text-white
-                rounded-lg font-mono text-xs transition-colors">
-              ESCI
-            </button>
+                rounded-lg font-mono text-xs transition-colors">{t("ESCI")}{' '}</button>
           </div>
         </div>
 
         {/* ── Tabs Crea / Entra ── */}
         <div>
-          <nav aria-label="Sala e tavoli" className="lobby-nav grid grid-cols-3 gap-2 mb-4 p-1 bg-[#060d18] rounded-xl border border-[#1e3a5f]">
-            {(['room', 'create', 'join'] as const).map((t) => (
-              <button key={t} onClick={() => { setTab(t); setError(''); }}
-                aria-pressed={tab === t}
+          <nav aria-label={t("Sala e tavoli")} className="lobby-nav grid grid-cols-3 gap-2 mb-4 p-1 bg-[#060d18] rounded-xl border border-[#1e3a5f]">
+            {(['room', 'create', 'join'] as const).map((tabId) => (
+              <button key={tabId} onClick={() => { setTab(tabId); setError(''); }}
+                aria-pressed={tab === tabId}
                 className="py-2.5 rounded-lg font-mono text-sm font-bold transition-all"
                 style={{
-                  background: tab === t ? 'var(--reading-primary)' : 'transparent',
-                  color: tab === t ? 'var(--reading-on-primary)' : 'var(--reading-text)',
+                  background: tab === tabId ? 'var(--reading-primary)' : 'transparent',
+                  color: tab === tabId ? 'var(--reading-on-primary)' : 'var(--reading-text)',
                 }}>
-                {t === 'room' ? 'Sala partite' : t === 'create' ? 'Nuova partita' : 'Entra con codice'}
+                {tabId === 'room' ? t("Sala partite") : tabId === 'create' ? t("Nuova partita") : t("Entra con codice")}
               </button>
             ))}
           </nav>
           {tab === 'room' && <SalaPartite games={openGames} userId={profile.id} loading={roomLoading}
-            error={roomError} updatedAt={roomUpdatedAt} onRefresh={() => void loadGames()}
+            error={roomError.startsWith('Sala non aggiornata: ') ? t('Sala non aggiornata: {0}').replace('{0}', t(roomError.slice('Sala non aggiornata: '.length))) : t(roomError)} updatedAt={roomUpdatedAt} onRefresh={() => void loadGames()}
             onEnter={joinOpen} onCreate={() => setTab('create')} onCode={() => setTab('join')}
             canArchive={game => isAdmin || game.created_by === profile.id} onArchive={archiveGames} busy={deletingId !== null}
             {...(isAdmin ? { archived: archivedGames, onRestore: restoreGames } : {})}/>}
@@ -675,13 +660,11 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
 
               {/* Toggle aperta / riservata */}
               <div>
-                <p className="text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-2">
-                  Tipo tavolo
-                </p>
+                <p className="text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-2">{t("Tipo tavolo")}{' '}</p>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { val: true,  label: '🌐 Aperta',    sub: 'Chiunque può unirsi' },
-                    { val: false, label: '🔒 Riservata',  sub: 'Solo con codice' },
+                    { val: true,  label: "🌐 Aperta",    sub: "Chiunque può unirsi" },
+                    { val: false, label: "🔒 Riservata",  sub: "Solo con codice" },
                   ].map(({ val, label, sub }) => (
                     <button
                       key={String(val)}
@@ -693,9 +676,9 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                       }}>
                       <p className="font-mono font-bold text-sm"
                         style={{ color: isPublic === val ? (val ? 'var(--reading-cyan)' : 'var(--reading-purple)') : 'var(--reading-text)' }}>
-                        {label}
+                        {t(label)}
                       </p>
-                      <p className="font-mono text-[10px] text-[#445566] mt-0.5">{sub}</p>
+                      <p className="font-mono text-[10px] text-[#445566] mt-0.5">{t(sub)}</p>
                     </button>
                   ))}
                 </div>
@@ -704,40 +687,37 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
               {/* Codice personalizzato (solo se riservata) */}
               {!isPublic && (
                 <div>
-                  <label className="block text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-1.5">
-                    Codice partita <span className="text-[#334455] normal-case">(lascia vuoto per generarlo in automatico)</span>
+                  <label className="block text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-1.5">{t("Codice partita")}{' '}<span className="text-[#334455] normal-case">{t("(lascia vuoto per generarlo in automatico)")}</span>
                   </label>
                   <input
                     value={customCode}
                     onChange={(e) => setCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
-                    placeholder="es. BRAVO-7"
+                    placeholder={t("es. BRAVO-7")}
                     maxLength={12}
                     className="w-full bg-[#060d18] border border-[#1e3a5f] rounded-lg px-4 py-2.5
                       text-[#a78bfa] font-mono text-lg tracking-[0.2em] text-center
                       focus:outline-none focus:border-[#a78bfa] placeholder-[#334455]
                       placeholder:text-sm placeholder:tracking-normal transition-colors"
                   />
-                  <p className="text-[10px] font-mono text-[#334455] mt-1.5 text-center">
-                    Condividi questo codice con i giocatori che vuoi invitare
-                  </p>
+                  <p className="text-[10px] font-mono text-[#334455] mt-1.5 text-center">{t("Condividi questo codice con i giocatori che vuoi invitare")}{' '}</p>
                 </div>
               )}
 
               <div className="rounded-lg border border-[#1e3a5f] p-4 text-sm text-slate-300">
-                <label className="block text-xs uppercase tracking-widest text-slate-400 mb-2" htmlFor="tabletop-mode">Durata della partita</label>
+                <label className="block text-xs uppercase tracking-widest text-slate-400 mb-2" htmlFor="tabletop-mode">{t("Durata della partita")}</label>
                 <select id="tabletop-mode" className="w-full rounded-lg bg-[#060d18] border border-[#1e3a5f] p-2 text-slate-100"
                   value={tabletopMode} onChange={event => setTabletopMode(event.target.value as 'breve' | 'media' | 'lunga')}>
-                  <option value="breve">Breve · 30 caselle</option>
-                  <option value="media">Media · 60 caselle</option>
-                  <option value="lunga">Lunga · 80 caselle</option>
+                  <option value="breve">{t("Breve · 30 caselle")}</option>
+                  <option value="media">{t("Media · 60 caselle")}</option>
+                  <option value="lunga">{t("Lunga · 80 caselle")}</option>
                 </select>
-                <p className="mt-2">Regolamento illustrato v3 aggiornato · due attivazioni per fazione; si completa il round in cui il segnalino raggiunge la soglia.</p>
+                <p className="mt-2">{t("Regolamento illustrato v3 aggiornato · due attivazioni per fazione; si completa il round in cui il segnalino raggiunge la soglia.")}</p>
               </div>
 
               {error && (
                 <div className="px-4 py-3 rounded-lg border border-[#ff4444] bg-[#ff000010]
                   text-[#ff6666] text-xs font-mono">
-                  ⚠️ {error}
+                  ⚠️ {error.split(' · ').map(part => t(part)).join(' · ')}
                 </div>
               )}
 
@@ -746,7 +726,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                 <div className="space-y-3">
                   {/* Scegli fazione */}
                   <div className="rounded-xl border border-[#1e3a5f] bg-[#060d18] p-4">
-                    <p className="text-xs font-mono font-bold text-[#8899aa] uppercase mb-3">Scegli la tua fazione</p>
+                    <p className="text-xs font-mono font-bold text-[#8899aa] uppercase mb-3">{t("Scegli la tua fazione")}</p>
                     <div className="grid grid-cols-1 gap-2">
                       {(['Iran','Coalizione','Russia','Cina','Europa'] as const).map(f => {
                         const COLORS: Record<string,string> = {Iran:'#ef4444',Coalizione:'#3b82f6',Russia:'#8b5cf6',Cina:'#f59e0b',Europa:'#22d3ee'};
@@ -757,8 +737,8 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                             className="flex items-center gap-3 p-3 rounded-xl border text-left transition-all"
                             style={{ borderColor: highReadability ? (sel ? RP.primary : RP.border) : sel ? COLORS[f]+'88' : '#1e3a5f', backgroundColor: highReadability ? (sel ? '#e6f4ed' : RP.surface) : sel ? COLORS[f]+'15' : '#060d18' }}>
                             <span className="text-2xl">{FLAGS[f]}</span>
-                            <span className="font-mono font-bold text-sm" style={{ color: highReadability ? (sel ? RP.primary : RP.text) : sel ? COLORS[f] : '#8899aa' }}>{f}</span>
-                            {sel && <span className="ml-auto text-[9px] font-mono px-2 py-0.5 rounded bg-[#00ff8820] text-[#00ff88]">✓ TU</span>}
+                            <span className="font-mono font-bold text-sm" style={{ color: highReadability ? (sel ? RP.primary : RP.text) : sel ? COLORS[f] : '#8899aa' }}>{t(f)}</span>
+                            {sel && <span className="ml-auto text-[9px] font-mono px-2 py-0.5 rounded bg-[#00ff8820] text-[#00ff88]">{t("✓ TU")}</span>}
                           </button>
                         );
                       })}
@@ -766,13 +746,13 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                   </div>
 
                   <div className="rounded-xl border border-[#1e3a5f] bg-[#060d18] p-4">
-                    <label htmlFor="solo-opponents" className="block text-xs font-mono font-bold text-[#8899aa] uppercase mb-2">Avversari in solitaria</label>
+                    <label htmlFor="solo-opponents" className="block text-xs font-mono font-bold text-[#8899aa] uppercase mb-2">{t("Avversari in solitaria")}</label>
                     <select id="solo-opponents" value={soloOpponents} onChange={e => setSoloOpponents(e.target.value as 'bot' | AiLevel)}
                       className="w-full rounded-lg bg-slate-800 border border-slate-600 p-2 text-sm">
-                      <option value="bot">BOT del regolamento (carte BOT della scatola)</option>
-                      <option value="facile">IA facile</option><option value="medio">IA media</option><option value="difficile">IA difficile</option>
+                      <option value="bot">{t("BOT del regolamento (carte BOT della scatola)")}</option>
+                      <option value="facile">{t("IA facile")}</option><option value="medio">{t("IA media")}</option><option value="difficile">{t("IA difficile")}</option>
                     </select>
-                    <p className="text-xs text-slate-400 mt-2">L’IA ragiona sulle mosse come un giocatore. Nella schermata successiva puoi ancora cambiare l’avversario fazione per fazione (anche neutrali) e la durata; la partita parte quando premi «Avvia partita».</p>
+                    <p className="text-xs text-slate-400 mt-2">{t("L’IA ragiona sulle mosse come un giocatore. Nella schermata successiva puoi ancora cambiare l’avversario fazione per fazione (anche neutrali) e la durata; la partita parte quando premi «Avvia partita».")}</p>
                   </div>
 
                   {/* Pulsanti azione */}
@@ -780,15 +760,15 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                     <button onClick={() => createGame('solo')} disabled={!setupFaction || loading}
                       className="w-full py-3 rounded-xl font-black font-mono text-sm disabled:opacity-40"
                       style={{ background: highReadability ? RP.primary : 'linear-gradient(135deg,#00ff88,#00cc66)', color: highReadability ? RP.onPrimary : '#0a0e1a' }}>
-                      {loading ? '⏳ AVVIO…' : '🤖 GIOCA DA SOLO (con bot)'}
+                      {loading ? t("⏳ AVVIO…") : t("🤖 GIOCA DA SOLO (con bot)")}
                     </button>
                     <button onClick={() => createGame('apri')} disabled={!setupFaction || loading}
                       className="w-full py-3 rounded-xl font-black font-mono text-sm border-2 border-[#22d3ee44] text-[#22d3ee] disabled:opacity-40"
                       style={{ background: 'transparent' }}>
-                      {loading ? '⏳ CREAZIONE…' : '🌐 APRI TAVOLO AD ALTRI'}
+                      {loading ? t("⏳ CREAZIONE…") : t("🌐 APRI TAVOLO AD ALTRI")}
                     </button>
                     <button onClick={() => setShowPreSetup(false)}
-                      className="text-[10px] font-mono text-[#334455] hover:text-[#8899aa] transition-colors">← Indietro</button>
+                      className="text-[10px] font-mono text-[#334455] hover:text-[#8899aa] transition-colors">{t("← Indietro")}</button>
                   </div>
                 </div>
               ) : (
@@ -801,9 +781,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                     background: highReadability ? RP.primary : 'linear-gradient(135deg, #00ff88, #00cc66)',
                     color: highReadability ? RP.onPrimary : '#0a0e1a',
                     boxShadow: highReadability ? 'none' : '0 0 30px #00ff8840',
-                  }}>
-                  Continua → Scegli Fazione
-                </button>
+                  }}>{t("Continua → Scegli Fazione")}{' '}</button>
               )}
             </div>
           )}
@@ -812,14 +790,12 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
           {tab === 'join' && (
             <div className="rounded-xl border border-[#1e3a5f] bg-[#0d1424] p-5 space-y-4">
               <div>
-                <label className="block text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-1.5">
-                  Codice partita
-                </label>
+                <label className="block text-[10px] font-mono text-[#8899aa] uppercase tracking-widest mb-1.5">{t("Codice partita")}{' '}</label>
                 <input
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === 'Enter' && joinWithCode()}
-                  placeholder="es. GULF-42"
+                  placeholder={t("es. GULF-42")}
                   maxLength={12}
                   className="w-full bg-[#060d18] border border-[#1e3a5f] rounded-lg px-4 py-3
                     text-white font-mono text-xl tracking-[0.25em] text-center
@@ -831,7 +807,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
               {error && (
                 <div className="px-4 py-3 rounded-lg border border-[#ff4444] bg-[#ff000010]
                   text-[#ff6666] text-xs font-mono">
-                  ⚠️ {error}
+                  ⚠️ {error.split(' · ').map(part => t(part)).join(' · ')}
                 </div>
               )}
 
@@ -845,7 +821,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                   color: '#fff',
                   boxShadow: highReadability ? 'none' : '0 0 30px #a78bfa40',
                 }}>
-                {loading ? '⏳ RICERCA…' : '🔗 ENTRA'}
+                {loading ? t("⏳ RICERCA…") : t("🔗 ENTRA")}
               </button>
             </div>
           )}
@@ -854,13 +830,11 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
         {/* ── Partite recenti personali ── */}
         {recentGames.length > 0 && (
           <section>
-            <h2 className="text-[10px] font-mono text-[#445566] uppercase tracking-widest mb-2">
-              Le tue partite recenti
-            </h2>
+            <h2 className="text-[10px] font-mono text-[#445566] uppercase tracking-widest mb-2">{t("Le tue partite recenti")}{' '}</h2>
             <div className="space-y-2">
               {recentGames.filter(g => !hiddenIds.has(g.id)).map((g) => <TableRow key={g.id} game={g} />)}
               {recentGames.filter(g => !hiddenIds.has(g.id)).length === 0 && (
-                <p className="text-xs font-mono text-[#334455] italic px-1">Nessuna partita recente visibile.</p>
+                <p className="text-xs font-mono text-[#334455] italic px-1">{t("Nessuna partita recente visibile.")}</p>
               )}
             </div>
 
@@ -871,8 +845,8 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
                   onClick={() => setShowHidden(v => !v)}
                   className="text-[10px] font-mono text-[#445566] hover:text-[#8899aa] transition-colors underline underline-offset-2">
                   {showHidden
-                    ? `▲ Nascondi partite archiviate (${hiddenIds.size})`
-                    : `▼ Mostra partite nascoste (${hiddenIds.size})`}
+                    ? t('▲ Nascondi partite archiviate ({0})').replace('{0}', String(hiddenIds.size))
+                    : t('▼ Mostra partite nascoste ({0})').replace('{0}', String(hiddenIds.size))}
                 </button>
                 {showHidden && (
                   <div className="mt-2 space-y-2 opacity-60">
@@ -905,7 +879,7 @@ export default function LobbyPage({ profile, onJoinGame, onLogout, onAdmin, onTu
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-5 py-3
               flex items-center justify-between z-10">
-              <span className="font-bold text-gray-800">🤖 Gestione Carte BOT</span>
+              <span className="font-bold text-gray-800">{t("🤖 Gestione Carte BOT")}</span>
               <button onClick={() => setShowBotLibrary(false)}
                 className="text-gray-400 hover:text-gray-700 text-xl font-bold">×</button>
             </div>

@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sun, Type } from 'lucide-react';
 import './readability.css';
@@ -45,12 +46,13 @@ export function useReadability(defaultHigh = false) {
 export function ReadabilityFrame({ high, onToggle, children }: {
   high: boolean; onToggle: () => void; children: ReactNode;
 }) {
+  useLanguage();
   return <div className="lobby-ui" data-readability={high ? 'high' : 'standard'}>
     <div className="readability-toolbar">
-      <div><strong><Type size={20} aria-hidden="true"/> Leggibilità</strong>
-        <p id="readability-description">{high ? 'Tema chiaro · caratteri grandi · contrasto elevato' : 'Attiva il tema chiaro con caratteri più grandi'}</p></div>
+      <div><strong><Type size={20} aria-hidden="true"/>{' '}{t("Leggibilità")}</strong>
+        <p id="readability-description">{high ? t("Tema chiaro · caratteri grandi · contrasto elevato") : t("Attiva il tema chiaro con caratteri più grandi")}</p></div>
       <button type="button" aria-pressed={high} aria-describedby="readability-description" onClick={onToggle}>
-        <Sun size={20} aria-hidden="true"/>{high ? 'Alta leggibilità: attiva' : 'Alta leggibilità'}
+        <Sun size={20} aria-hidden="true"/>{high ? t("Alta leggibilità: attiva") : t("Alta leggibilità")}
       </button>
     </div>
     {children}

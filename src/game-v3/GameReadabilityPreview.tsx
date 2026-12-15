@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n';
 import { useState } from 'react';
 import { createGame } from './engine';
 import { FACTION_CARDS } from './catalog';
@@ -5,6 +6,7 @@ import TabletopGamePage from './TabletopGamePage';
 
 /** Uses the actual game UI, isolated fictional state and no database requests. */
 export default function GameReadabilityPreview({ onBack }: { onBack: () => void }) {
+  useLanguage();
   const [state] = useState(() => {
     const demo = createGame({
       bots: [], mode: 'media', rulesRevision: '2026-11-21', botInfluenceEdition: '2026-11-22',

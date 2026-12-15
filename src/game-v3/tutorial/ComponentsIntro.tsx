@@ -1,3 +1,5 @@
+import { UnitArtwork } from '../Boards';
+import { t as tr, useLanguage, assetUrl } from '@/i18n';
 import type { CSSProperties } from 'react';
 import type { Faction } from '../catalog';
 import { BOARD_ART, EVENT_BACK, botBackArt, botFrontArt, eventFrontArt, factionBoardArt, unitBackArt, unitFrontArt } from '../art';
@@ -86,39 +88,40 @@ export const SCENES: Scene[] = [
 ];
 
 function SceneVisual({ scene, step }: { scene: Scene; step: number }) {
+  useLanguage();
   const focus = scene.steps[step]?.focus;
   switch (scene.visual) {
     case 'welcome':
       return <div className="intro-welcome">
-        <img className="intro-welcome-board" src={BOARD_ART} alt="Il tabellone di Linea Rossa" />
+        <img className="intro-welcome-board" src={assetUrl(BOARD_ART)} alt={tr("Il tabellone di Linea Rossa")} />
         <div className="intro-powers">{FACTIONS.map((f, i) => <span key={f.name} style={{ '--c': f.color, '--i': i } as CSSProperties}
-          className={step >= 1 && i > 1 && step < 2 ? 'is-bot' : ''}><img src={emblemArt(f.name)} alt="" /><b>{f.name}{step === 1 && i > 1 && <small>BOT</small>}</b></span>)}</div>
+          className={step >= 1 && i > 1 && step < 2 ? 'is-bot' : ''}><img src={emblemArt(f.name)} alt={""} /><b>{tr(f.name)}{step === 1 && i > 1 && <small>{tr("BOT")}</small>}</b></span>)}</div>
       </div>;
     case 'board': case 'influence':
-      return <Framed src={BOARD_ART} alt="Il tabellone" focus={focus} ratio={3072 / 2048} />;
+      return <Framed src={assetUrl(BOARD_ART)} alt={tr("Il tabellone")} focus={focus} ratio={3072 / 2048} />;
     case 'plancia':
-      return <Framed src={factionBoardArt('Iran')} alt="La plancia dell’Iran" focus={focus} ratio={3309 / 2339} />;
+      return <Framed src={factionBoardArt('Iran')} alt={tr("La plancia dell’Iran")} focus={focus} ratio={3309 / 2339} />;
     case 'faction-card':
       return <div className="intro-card-row">
-        <img className="intro-card intro-card-main" src={getFactionCardFront('C097', 'Europa') ?? ''} alt="Una carta del Mazzo Fazioni: Mediazione UE" />
+        <img className="intro-card intro-card-main" src={getFactionCardFront('C097', 'Europa') ?? ''} alt={tr("Una carta del Mazzo Fazioni: Mediazione UE")} />
         <div className="intro-card-notes">
-          <span className={step === 1 || step === 2 ? 'is-on' : ''}>Evento · 1 di 3 opzioni</span>
-          <span className={step === 2 ? 'is-on' : ''}>Altra potenza · +1 punto</span>
-          <span className={step === 3 ? 'is-on' : ''}>OP · budget per le azioni</span>
+          <span className={step === 1 || step === 2 ? 'is-on' : ''}>{tr("Evento · 1 di 3 opzioni")}</span>
+          <span className={step === 2 ? 'is-on' : ''}>{tr("Altra potenza · +1 punto")}</span>
+          <span className={step === 3 ? 'is-on' : ''}>{tr("OP · budget per le azioni")}</span>
         </div>
       </div>;
     case 'event':
-      return <div className="intro-card-row"><FlipCard back={EVENT_BACK} front={eventFrontArt('E01')} alt="Carta Evento E01" flipped={step >= 1} /></div>;
+      return <div className="intro-card-row"><FlipCard back={assetUrl(EVENT_BACK)} front={eventFrontArt('E01')} alt={tr("Carta Evento E01")} flipped={step >= 1} /></div>;
     case 'bot':
-      return <div className="intro-card-row"><FlipCard back={botBackArt('Iran', 'Economia')} front={botFrontArt('BOT-IR-E1')} alt="Carta BOT dell’Iran" flipped={step >= 1} /></div>;
+      return <div className="intro-card-row"><FlipCard back={botBackArt('Iran', 'Economia')} front={botFrontArt('BOT-IR-E1')} alt={tr("Carta BOT dell’Iran")} flipped={step >= 1} /></div>;
     case 'objective':
-      return <div className="intro-card-row"><FlipCard back={getObjectiveCardBack('Russia') ?? ''} front={getObjectiveCardFront('OBJ-RU-09') ?? ''} alt="Un obiettivo segreto della Russia" flipped={step >= 1} /></div>;
+      return <div className="intro-card-row"><FlipCard back={getObjectiveCardBack('Russia') ?? ''} front={getObjectiveCardFront('OBJ-RU-09') ?? ''} alt={tr("Un obiettivo segreto della Russia")} flipped={step >= 1} /></div>;
     case 'units':
       return <div className="intro-units">
-        <div className="intro-unit-row">{IRAN_UNITS.map((id, i) => <img key={id} src={unitFrontArt(id)} alt="" style={{ '--i': i } as CSSProperties}
+        <div className="intro-unit-row">{IRAN_UNITS.map((id, i) => <UnitArtwork key={id} id={id} alt={""} style={{ '--i': i } as CSSProperties}
           className={`${step === 1 && i === 2 ? 'is-picked' : ''} ${(step === 2 || step === 3) && i === 1 ? 'is-rotated' : ''} ${step === 3 && i === 1 ? 'is-kept' : ''}`} />)}</div>
-        <p className="intro-unit-caption">{step === 2 ? 'Ruotata: ultimo round sul tabellone' : step === 3 ? 'Mantenimento: torna dritta, resta un altro round' : step === 4 ? 'Attacca · Sostiene' : 'Le 7 unità dell’Iran'}</p>
-        <img className="intro-unit-back" src={unitBackArt('Iran')} alt="" />
+        <p className="intro-unit-caption">{(step === 2 ? tr("Ruotata: ultimo round sul tabellone") : (step === 3 ? tr("Mantenimento: torna dritta, resta un altro round") : (step === 4 ? tr("Attacca · Sostiene") : tr("Le 7 unità dell’Iran"))))}</p>
+        <img className="intro-unit-back" src={unitBackArt('Iran')} alt={""} />
       </div>;
     case 'victory':
       return <div className="intro-victory">
@@ -126,10 +129,11 @@ function SceneVisual({ scene, step }: { scene: Scene; step: number }) {
           <div key={String(a)} className={step >= Number(s) ? 'is-on' : ''}><strong>{a}</strong><span>{b}</span></div>)}
       </div>;
     default:
-      return <div className="intro-ready"><img src={BOARD_ART} alt="" /></div>;
+      return <div className="intro-ready"><img src={assetUrl(BOARD_ART)} alt={""} /></div>;
   }
 }
 
 export default function ComponentsIntro(props: PlayerProps & { onFinish?: () => void; finalLabel?: string }) {
-  return <IntroPlayer {...props} scenes={SCENES} label="Componenti" render={(scene, step) => <SceneVisual scene={scene} step={step} />} />;
+  useLanguage();
+  return <IntroPlayer {...props} scenes={SCENES} label={tr("Componenti")} render={(scene, step) => <SceneVisual scene={scene} step={step} />} />;
 }
